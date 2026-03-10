@@ -21,18 +21,32 @@ request.interceptors.request.use(
 request.interceptors.response.use(
   (response) => {
     const res = response.data
-    if (res.code !== 200) {
-      ElMessage.error(res.message || 'Error')
-      if (res.code === 401) {
-        localStorage.removeItem('token')
-        router.push('/login')
-      }
-      return Promise.reject(new Error(res.message || 'Error'))
+
+    // 如果响应直接是数组（没有 code 字段），直接返回
+    if (Array.isArray(res)) {
+      return { code: 200, data: res, message: 'Success' }
     }
-    return res
+
+    // 如果响应有 code 字段，按标准格式处理
+    if (res.code !== undefined) {
+      if (res.code !== 200) {
+        ElMessage.error(res.message || 'Error')
+        if (res.code === 401) {
+          localStorage.removeItem('token')
+          router.push('/login')
+        }
+        return Promise.reject(new Error(res.message || 'Error'))
+      }
+      return res
+    }
+
+    // 其他情况，包装为标准格式
+    return { code: 200, data: res, message: 'Success' }
   },
   (error) => {
-    ElMessage.error('Network error')
+    console.error('API Error:', error)
+    const message = error.response?.data?.message || error.message || 'Network error'
+    ElMessage.error(message)
     return Promise.reject(error)
   }
 )

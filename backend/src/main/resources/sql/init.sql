@@ -82,8 +82,8 @@ CREATE TABLE hall (
     cinema_id BIGINT NOT NULL,
     name VARCHAR(50) NOT NULL COMMENT 'Hall name',
     type VARCHAR(20) COMMENT 'Type: IMAX/3D/2D/Dolby',
-    rows INT NOT NULL COMMENT 'Number of rows',
-    cols INT NOT NULL COMMENT 'Number of columns',
+    row_count INT NOT NULL COMMENT 'Number of rows',
+    col_count INT NOT NULL COMMENT 'Number of columns',
     total_seats INT NOT NULL COMMENT 'Total seats',
     create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (cinema_id) REFERENCES cinema(id) ON DELETE CASCADE,
@@ -270,7 +270,7 @@ INSERT INTO cinema (name, address, phone, facilities) VALUES
 ('星美国际影城（中关村店）', '北京市海淀区中关村大街19号', '010-11112222', '{"IMAX": false, "3D": true, "Dolby": true, "Parking": false}');
 
 -- Insert sample halls
-INSERT INTO hall (cinema_id, name, type, rows, cols, total_seats) VALUES
+INSERT INTO hall (cinema_id, name, type, row_count, col_count, total_seats) VALUES
 (1, 'IMAX 1号厅', 'IMAX', 10, 16, 160),
 (1, '3D 2号厅', '3D', 8, 14, 112),
 (2, 'IMAX 1号厅', 'IMAX', 9, 15, 135),
@@ -280,10 +280,10 @@ INSERT INTO hall (cinema_id, name, type, rows, cols, total_seats) VALUES
 
 -- Insert sample schedules (tomorrow)
 INSERT INTO movie_schedule (movie_id, hall_id, start_time, end_time, price, available_seats, status) VALUES
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 10:30:00', DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 13:30:00', 68.00, 160, 1),
-(1, 1, DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 14:00:00', DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 17:00:00', 68.00, 160, 1),
-(2, 2, DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 11:00:00', DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 13:45:00', 55.00, 112, 1),
-(3, 3, DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 15:30:00', DATE_ADD(CURDATE(), INTERVAL 1 DAY) + ' 17:45:00', 60.00, 135, 1);
+(1, 1, TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '10:30:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '13:30:00'), 68.00, 160, 1),
+(1, 1, TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '14:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '17:00:00'), 68.00, 160, 1),
+(2, 2, TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '11:00:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '13:45:00'), 55.00, 112, 1),
+(3, 3, TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '15:30:00'), TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL 1 DAY), '17:45:00'), 60.00, 135, 1);
 
 -- Insert sample coupon templates
 INSERT INTO coupon_template (name, type, discount_value, min_amount, max_discount, stock, remaining_stock, per_user_limit, valid_days, vip_level, status) VALUES
