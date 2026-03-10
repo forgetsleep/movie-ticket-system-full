@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>图片测试</title>
+    <style>
+        body { font-family: Arial; padding: 20px; background: #f5f5f5; }
+        .test-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 20px; }
+        .test-item { background: white; padding: 10px; border-radius: 8px; }
+        .test-item img { width: 100%; height: auto; display: block; }
+        .test-item p { margin: 10px 0 0 0; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>电影海报测试</h1>
+    <div class="test-grid">
+        <div class="test-item">
+            <img src="/api/images/movies/now-showing/the-wandering-earth-2.jpg" 
+                 onerror="this.src='https://via.placeholder.com/200x300?text=Error'">
+            <p>流浪地球2</p>
+        </div>
+        <div class="test-item">
+            <img src="/api/images/movies/now-showing/full-river-red.jpg"
+                 onerror="this.src='https://via.placeholder.com/200x300?text=Error'">
+            <p>满江红</p>
+        </div>
+        <div class="test-item">
+            <img src="/api/images/movies/now-showing/hidden-blade.jpg"
+                 onerror="this.src='https://via.placeholder.com/200x300?text=Error'">
+            <p>无名</p>
+        </div>
+        <div class="test-item">
+            <img src="/api/images/movies/now-showing/deep-sea.jpg"
+                 onerror="this.src='https://via.placeholder.com/200x300?text=Error'">
+            <p>深海</p>
+        </div>
+    </div>
+    <hr>
+    <h2>API返回的数据：</h2>
+    <pre id="api-result">加载中...</pre>
+    
+    <script>
+        fetch('/api/movies/now-showing?limit=4')
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('api-result').textContent = JSON.stringify(data, null, 2);
+            })
+            .catch(err => {
+                document.getElementById('api-result').textContent = 'Error: ' + err;
+            });
+    </script>
+</body>
+</html>
