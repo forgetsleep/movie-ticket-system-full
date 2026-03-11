@@ -17,3 +17,23 @@ frontend/.DS_Store
 .vscode/
 .DS_Store
 *.log
+
+# Environment & Secrets
+backend/src/main/resources/application-dev.yml
+backend/src/main/resources/application-prod.yml
+.env
+.env.local
+*.key
+*.pem
+
+# Database
+backend/*.db
+
+# Temporary files
+*.tmp
+*.swp
+*~.nib
+
+# OS
+Thumbs.db
+.DS_Store?
