@@ -1,6 +1,7 @@
 package com.movie.config;
 
 import com.movie.common.security.CustomUserDetailsService;
+import com.movie.common.security.JwtAuthenticationEntryPoint;
 import com.movie.common.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +36,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CustomUserDetailsService customUserDetailsService;
 
     /**
@@ -50,6 +52,10 @@ public class SecurityConfig {
                 // Set session management to stateless
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // Configure exception handling
+                .exceptionHandling(exception -> exception
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                )
                 // Configure authorization
                 .authorizeHttpRequests(auth -> auth
                         // Public endpoints

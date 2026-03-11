@@ -19,3 +19,7 @@ export function getComingSoon(params) {
 export function searchMovies(keyword) {
   return request({ url: '/movies/search', method: 'get', params: { keyword } })
 }
+
+export function getSchedulesByMovie(movieId) {
+  return request({ url: `/movies/${movieId}/schedules`, method: 'get' })
+}

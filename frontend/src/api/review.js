@@ -15,3 +15,7 @@ export function createReview(data) {
 export function deleteReview(id) {
   return request({ url: `/reviews/${id}`, method: 'delete' })
 }
+
+export function toggleLikeReview(id) {
+  return request({ url: `/reviews/${id}/like`, method: 'post' })
+}

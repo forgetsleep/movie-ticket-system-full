@@ -2,6 +2,7 @@ package com.movie.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.movie.domain.dto.CreateOrderDTO;
+import com.movie.domain.dto.RefundRequestDTO;
 import com.movie.domain.vo.OrderVO;
 
 /**
@@ -35,6 +36,16 @@ public interface OrderService {
     void cancelOrder(Long userId, Long orderId);
 
     /**
+     * Cancel order by order ID
+     */
+    void cancelOrder(Long orderId);
+
+    /**
+     * Update order status
+     */
+    void updateOrderStatus(String orderNo, Integer status);
+
+    /**
      * Lock seats (using Redis)
      */
     boolean lockSeats(Long scheduleId, Long userId, java.util.List<String> seatCodes);
@@ -43,4 +54,9 @@ public interface OrderService {
      * Unlock seats
      */
     void unlockSeats(Long scheduleId, java.util.List<String> seatCodes);
+
+    /**
+     * Request refund
+     */
+    void requestRefund(Long userId, RefundRequestDTO request);
 }

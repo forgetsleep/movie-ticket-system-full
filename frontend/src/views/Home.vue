@@ -20,8 +20,22 @@
           <span class="brand-name">CINEMA</span>
           <span class="brand-bracket">]</span>
         </div>
+
+        <!-- Search Bar -->
+        <div class="nav-search">
+          <input
+            v-model="searchKeyword"
+            type="text"
+            class="search-input"
+            placeholder="SEARCH..."
+            @keyup.enter="performSearch"
+          />
+          <button class="btn-search" @click="performSearch">🔍</button>
+        </div>
+
         <div class="nav-actions">
           <template v-if="userStore.isLoggedIn">
+            <button v-if="userStore.isAdmin" class="btn-nav btn-admin" @click="goToAdmin">ADMIN</button>
             <span class="user-label">{{ userStore.userInfo.nickname || userStore.userInfo.username }}</span>
             <button class="btn-nav" @click="goToUserCenter">ACCOUNT</button>
             <button class="btn-nav btn-exit" @click="handleLogout">EXIT</button>
@@ -199,6 +213,7 @@ const userStore = useUserStore()
 
 const loading = ref(true)
 const error = ref('')
+const searchKeyword = ref('')
 
 const nowShowingMovies = ref([])
 const comingSoonMovies = ref([])
@@ -235,6 +250,7 @@ const loadRecommended = async () => {
 }
 
 const loadData = async () => {
+  const startTime = Date.now()
   loading.value = true
   error.value = ''
   try {
@@ -243,6 +259,13 @@ const loadData = async () => {
       loadComingSoon(),
       loadRecommended()
     ])
+
+    // 确保loading至少显示1000ms，避免闪烁
+    const elapsedTime = Date.now() - startTime
+    const minLoadingTime = 1000
+    if (elapsedTime < minLoadingTime) {
+      await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime))
+    }
   } catch (err) {
     console.error('加载数据失败:', err)
     error.value = err.response?.data?.message || err.message || '加载失败，请稍后重试'
@@ -268,8 +291,19 @@ const formatDate = (date) => {
 const goToHome = () => router.push('/')
 const goToLogin = () => router.push('/login')
 const goToRegister = () => router.push('/register')
-const goToUserCenter = () => router.push('/usercenter')
+const goToAdmin = () => router.push('/admin')
+const goToUserCenter = () => router.push('/user-center')
 const goToMovieDetail = (id) => router.push(`/movie/${id}`)
+
+const performSearch = () => {
+  const keyword = searchKeyword.value.trim()
+  if (keyword) {
+    router.push({
+      path: '/search',
+      query: { keyword }
+    })
+  }
+}
 
 const handleLogout = () => {
   localStorage.removeItem('token')
@@ -358,10 +392,55 @@ onMounted(() => {
   max-width: 1800px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr auto;
   gap: 20px;
   padding: 20px 30px;
   align-items: center;
+}
+
+.nav-search {
+  display: flex;
+  gap: 8px;
+  max-width: 400px;
+}
+
+.search-input {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 10px 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 2px solid var(--color-border);
+  outline: none;
+  transition: all var(--transition-fast);
+}
+
+.search-input::placeholder {
+  color: var(--color-text-dim);
+  letter-spacing: 2px;
+}
+
+.search-input:focus {
+  border-color: var(--color-accent);
+}
+
+.btn-search {
+  padding: 10px 16px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 2px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-size: 16px;
+}
+
+.btn-search:hover {
+  background: var(--color-accent);
+  color: #000;
+  border-color: var(--color-accent);
 }
 
 .brand {
@@ -438,20 +517,33 @@ onMounted(() => {
   color: var(--color-text);
 }
 
+.btn-nav.btn-admin {
+  background: var(--color-accent2);
+  color: #fff;
+  border-color: var(--color-accent2);
+}
+
+.btn-nav.btn-admin:hover {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 4px 4px 0 #fff;
+}
+
 /* LOADING SCREEN */
 .loading-screen {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 80vh;
-  gap: 20px;
+  min-height: 100vh;
+  gap: 40px;
 }
 
 .loading-text {
   font-family: var(--font-mono);
-  font-size: 14px;
-  letter-spacing: 8px;
+  font-size: 24px;
+  font-weight: bold;
+  letter-spacing: 12px;
   animation: blink 1s infinite;
 }
 
@@ -461,8 +553,8 @@ onMounted(() => {
 }
 
 .loading-bar {
-  width: 200px;
-  height: 4px;
+  width: 400px;
+  height: 6px;
   background: var(--color-border);
   position: relative;
   overflow: hidden;

@@ -110,8 +110,8 @@ public class ScheduleServiceImpl implements ScheduleService {
 
         // Generate all seats for the hall
         List<SeatVO> seats = new java.util.ArrayList<>();
-        for (int row = 1; row <= hall.getRows(); row++) {
-            for (int col = 1; col <= hall.getCols(); col++) {
+        for (int row = 1; row <= hall.getRowCount(); row++) {
+            for (int col = 1; col <= hall.getColCount(); col++) {
                 String seatCode = row + "-" + col;
                 SeatVO seat = new SeatVO();
                 seat.setSeatRow(row);
@@ -176,11 +176,14 @@ public class ScheduleServiceImpl implements ScheduleService {
             Cinema cinema = cinemaMap.get(hall.getCinemaId());
 
             vo.setMovieTitle(movie != null ? movie.getTitle() : null);
+            vo.setMoviePoster(movie != null ? movie.getPoster() : null);
             vo.setHallName(hall != null ? hall.getName() : null);
             vo.setHallType(hall != null ? hall.getType() : null);
             vo.setCinemaId(cinema != null ? cinema.getId() : null);
             vo.setCinemaName(cinema != null ? cinema.getName() : null);
             vo.setCinemaAddress(cinema != null ? cinema.getAddress() : null);
+            vo.setRowCount(hall != null ? hall.getRowCount() : null);
+            vo.setColCount(hall != null ? hall.getColCount() : null);
 
             return vo;
         }).collect(Collectors.toList());

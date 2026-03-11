@@ -81,6 +81,19 @@ public class Constants {
     public static final int COUPON_TYPE_FIXED_AMOUNT = 3;
 
     /**
+     * Refund status
+     */
+    public static final int REFUND_STATUS_PENDING = 0;
+    public static final int REFUND_STATUS_APPROVED = 1;
+    public static final int REFUND_STATUS_REJECTED = 2;
+    public static final int REFUND_STATUS_COMPLETED = 3;
+
+    /**
+     * Refund rules (in minutes before showtime)
+     */
+    public static final int REFUND_TIME_LIMIT = 30;
+
+    /**
      * Payment type
      */
     public static final String PAY_TYPE_ALIPAY = "Alipay";

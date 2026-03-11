@@ -33,6 +33,7 @@ request.interceptors.response.use(
         ElMessage.error(res.message || 'Error')
         if (res.code === 401) {
           localStorage.removeItem('token')
+          localStorage.removeItem('userInfo')
           router.push('/login')
         }
         return Promise.reject(new Error(res.message || 'Error'))
@@ -45,6 +46,22 @@ request.interceptors.response.use(
   },
   (error) => {
     console.error('API Error:', error)
+
+    // 处理 HTTP 401 未授权错误
+    if (error.response?.status === 401) {
+      ElMessage.error('登录已过期，请重新登录')
+      localStorage.removeItem('token')
+      localStorage.removeItem('userInfo')
+      router.push('/login')
+      return Promise.reject(error)
+    }
+
+    // 处理 HTTP 403 禁止访问错误
+    if (error.response?.status === 403) {
+      ElMessage.error('没有权限访问')
+      return Promise.reject(error)
+    }
+
     const message = error.response?.data?.message || error.message || 'Network error'
     ElMessage.error(message)
     return Promise.reject(error)

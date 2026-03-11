@@ -43,6 +43,26 @@ public class SecurityUtils {
     }
 
     /**
+     * Get current user role from JWT token
+     */
+    public static String getCurrentUserRole() {
+        HttpServletRequest request = getCurrentRequest();
+        String token = getTokenFromRequest(request);
+        if (StringUtils.hasText(token) && jwtUtils != null) {
+            return jwtUtils.getRoleFromToken(token);
+        }
+        return null;
+    }
+
+    /**
+     * Check if current user is admin
+     */
+    public static boolean isAdmin() {
+        String role = getCurrentUserRole();
+        return "ADMIN".equals(role);
+    }
+
+    /**
      * Get current HTTP request
      */
     private static HttpServletRequest getCurrentRequest() {

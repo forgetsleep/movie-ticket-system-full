@@ -13,11 +13,14 @@ import java.util.List;
 public class OrderVO {
     private Long id;
     private String orderNo;
+    private String ticketNo;
     private Long userId;
     private Long scheduleId;
     private String movieTitle;
+    private String moviePoster;
     private String cinemaName;
     private String hallName;
+    private String hallType;
     private LocalDateTime startTime;
     private List<SeatInfo> seats;
     private Integer ticketCount;

@@ -126,6 +126,15 @@
                 class="custom-input"
               />
             </el-form-item>
+            <el-form-item prop="email">
+              <el-input
+                v-model="registerForm.email"
+                placeholder="邮箱"
+                prefix-icon="Message"
+                size="large"
+                class="custom-input"
+              />
+            </el-form-item>
             <el-form-item>
               <el-button
                 type="primary"
@@ -153,9 +162,10 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { login, register } from '@/api/auth'
+import { useUserStore } from '@/store/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 const isLogin = ref(true)
 const loading = ref(false)
 
@@ -172,7 +182,8 @@ const registerForm = reactive({
   password: '',
   confirmPassword: '',
   nickname: '',
-  phone: ''
+  phone: '',
+  email: ''
 })
 
 const validateConfirmPassword = (rule, value, callback) => {
@@ -210,6 +221,9 @@ const registerRules = {
   ],
   phone: [
     { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }
+  ],
+  email: [
+    { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }
   ]
 }
 
@@ -225,9 +239,7 @@ const handleLogin = async () => {
 
   loading.value = true
   try {
-    const res = await login(loginForm)
-    localStorage.setItem('token', res.data.token)
-    localStorage.setItem('userInfo', JSON.stringify(res.data.userInfo))
+    await userStore.login(loginForm)
     ElMessage.success('登录成功')
     router.push('/')
   } catch (error) {
@@ -243,7 +255,7 @@ const handleRegister = async () => {
 
   loading.value = true
   try {
-    await register(registerForm)
+    await userStore.register(registerForm)
     ElMessage.success('注册成功，请登录')
     isLogin.value = true
     registerFormRef.value?.resetFields()

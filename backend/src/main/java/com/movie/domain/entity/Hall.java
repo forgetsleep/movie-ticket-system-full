@@ -23,9 +23,11 @@ public class Hall implements Serializable {
 
     private String type;
 
-    private Integer rows;
+    @TableField("row_count")
+    private Integer rowCount;
 
-    private Integer cols;
+    @TableField("col_count")
+    private Integer colCount;
 
     private Integer totalSeats;
 

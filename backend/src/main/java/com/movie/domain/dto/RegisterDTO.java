@@ -1,5 +1,6 @@
 package com.movie.domain.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -25,4 +26,7 @@ public class RegisterDTO {
 
     @Pattern(regexp = "^1[3-9]\\d{9}$", message = "Invalid phone number format")
     private String phone;
+
+    @Email(message = "Invalid email format")
+    private String email;
 }

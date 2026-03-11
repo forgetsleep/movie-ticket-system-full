@@ -11,3 +11,11 @@ export function register(data) {
 export function getUserInfo() {
   return request({ url: '/user/info', method: 'get' })
 }
+
+export function updateUserInfo(data) {
+  return request({ url: '/user/info', method: 'put', data })
+}
+
+export function changePassword(data) {
+  return request({ url: '/user/change-password', method: 'post', data })
+}

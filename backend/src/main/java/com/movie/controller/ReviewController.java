@@ -45,7 +45,8 @@ public class ReviewController {
             @Parameter(description = "Page number (default: 1)") @RequestParam(defaultValue = "1") Integer page,
             @Parameter(description = "Page size (default: 10)") @RequestParam(defaultValue = "10") Integer size
     ) {
-        return reviewService.getMovieReviews(movieId, page, size);
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return reviewService.getMovieReviews(movieId, currentUserId, page, size);
     }
 
     /**
@@ -72,5 +73,19 @@ public class ReviewController {
         Long userId = SecurityUtils.getCurrentUserId();
         reviewService.deleteReview(userId, id);
         return Result.success("Review deleted successfully", null);
+    }
+
+    /**
+     * Toggle like/unlike a review
+     */
+    @Operation(summary = "Like or unlike a review")
+    @PostMapping("/{id}/like")
+    public Result<Boolean> toggleLikeReview(
+            @Parameter(description = "Review ID") @PathVariable("id") Long id
+    ) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        Boolean isLiked = reviewService.toggleLikeReview(userId, id);
+        String message = isLiked ? "Review liked" : "Review unliked";
+        return Result.success(message, isLiked);
     }
 }

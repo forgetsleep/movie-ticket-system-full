@@ -13,6 +13,7 @@ public class ScheduleVO {
     private Long id;
     private Long movieId;
     private String movieTitle;
+    private String moviePoster;
     private Long hallId;
     private String hallName;
     private String hallType;
@@ -24,4 +25,6 @@ public class ScheduleVO {
     private BigDecimal price;
     private Integer availableSeats;
     private Integer status;
+    private Integer rowCount;
+    private Integer colCount;
 }

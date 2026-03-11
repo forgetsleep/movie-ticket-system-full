@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.movie.common.result.Result;
 import com.movie.common.utils.SecurityUtils;
 import com.movie.domain.dto.CreateOrderDTO;
+import com.movie.domain.dto.RefundRequestDTO;
 import com.movie.domain.vo.OrderVO;
 import com.movie.service.OrderService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -88,5 +89,16 @@ public class OrderController {
         Long userId = SecurityUtils.getCurrentUserId();
         orderService.cancelOrder(userId, id);
         return Result.success("Order cancelled successfully", null);
+    }
+
+    /**
+     * Request refund
+     */
+    @Operation(summary = "Request refund")
+    @PostMapping("/refund")
+    public Result<Void> requestRefund(@RequestBody RefundRequestDTO request) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        orderService.requestRefund(userId, request);
+        return Result.success("Refund request submitted successfully", null);
     }
 }

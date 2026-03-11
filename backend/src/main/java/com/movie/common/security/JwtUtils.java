@@ -27,10 +27,11 @@ public class JwtUtils {
     /**
      * Generate JWT token
      */
-    public String generateToken(Long userId, String username) {
+    public String generateToken(Long userId, String username, String role) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", userId);
         claims.put("username", username);
+        claims.put("role", role);
         return generateToken(claims);
     }
 
@@ -63,6 +64,14 @@ public class JwtUtils {
     public String getUsernameFromToken(String token) {
         Claims claims = getClaimsFromToken(token);
         return claims != null ? claims.get("username").toString() : null;
+    }
+
+    /**
+     * Get role from token
+     */
+    public String getRoleFromToken(String token) {
+        Claims claims = getClaimsFromToken(token);
+        return claims != null ? claims.get("role").toString() : null;
     }
 
     /**

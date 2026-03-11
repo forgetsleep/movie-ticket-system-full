@@ -57,7 +57,7 @@ public class UserServiceImpl implements UserService {
         }
 
         // Generate JWT token
-        String token = jwtUtils.generateToken(user.getId(), user.getUsername());
+        String token = jwtUtils.generateToken(user.getId(), user.getUsername(), user.getRole());
 
         // Get VIP member info
         VipMember vipMember = vipMemberMapper.selectOne(
@@ -73,7 +73,8 @@ public class UserServiceImpl implements UserService {
                 user.getPhone(),
                 user.getEmail(),
                 vipMember != null ? vipMember.getVipLevel() : 1,
-                vipMember != null ? vipMember.getPoints() : 0
+                vipMember != null ? vipMember.getPoints() : 0,
+                user.getRole()
         );
 
         return new LoginVO(token, userInfo);
@@ -94,7 +95,9 @@ public class UserServiceImpl implements UserService {
         user.setPassword(passwordEncoder.encode(registerDTO.getPassword()));
         user.setNickname(registerDTO.getNickname());
         user.setPhone(registerDTO.getPhone());
+        user.setEmail(registerDTO.getEmail());
         user.setStatus(1);
+        user.setRole("USER"); // Default role for new users
 
         // Save user
         int result = userMapper.insert(user);
@@ -138,7 +141,8 @@ public class UserServiceImpl implements UserService {
                 user.getPhone(),
                 user.getEmail(),
                 vipMember != null ? vipMember.getVipLevel() : 1,
-                vipMember != null ? vipMember.getPoints() : 0
+                vipMember != null ? vipMember.getPoints() : 0,
+                user.getRole()
         );
     }
 

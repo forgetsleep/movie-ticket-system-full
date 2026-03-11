@@ -20,6 +20,8 @@ public class Order implements Serializable {
 
     private String orderNo;
 
+    private String ticketNo;
+
     private Long userId;
 
     private Long scheduleId;

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Seats</title>
+    <style>
+        body { background: #000; color: #fff; padding: 20px; font-family: monospace; }
+        #seats { display: grid; grid-template-columns: repeat(16, 1fr); gap: 5px; max-width: 800px; margin: 20px auto; }
+        .seat { width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border: 2px solid #333; cursor: pointer; font-size: 10px; }
+        .seat.available { background: #050505; border-color: #00ff88; color: #00ff88; }
+        .seat.sold { background: #0a0a0a; border-color: #2a2a2a; color: #666; opacity: 0.5; }
+        .seat:hover { transform: scale(1.1); }
+        .info { text-align: center; margin: 20px; }
+    </style>
+</head>
+<body>
+    <div class="info">
+        <h2>Testing Seat API</h2>
+        <p>Schedule ID: 1</p>
+        <p id="status">Loading...</p>
+    </div>
+    <div id="seats"></div>
+
+    <script>
+        async function loadSeats() {
+            try {
+                const response = await fetch('http://localhost:8080/api/schedules/1/seats');
+                const seats = await response.json();
+
+                document.getElementById('status').textContent = `Loaded ${seats.length} seats`;
+
+                const container = document.getElementById('seats');
+                seats.forEach(seat => {
+                    const div = document.createElement('div');
+                    div.className = `seat ${seat.status === 1 ? 'available' : 'sold'}`;
+                    div.textContent = `${seat.seatRow}-${seat.seatCol}`;
+                    div.title = `Row: ${seat.seatRow}, Col: ${seat.seatCol}, Status: ${seat.status}`;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                document.getElementById('status').textContent = `Error: ${error.message}`;
+            }
+        }
+
+        loadSeats();
+    </script>
+</body>
+</html>

@@ -60,6 +60,30 @@ const routes = [
     name: 'Member',
     component: () => import('@/views/Member.vue'),
     meta: { title: '会员中心', requiresAuth: true }
+  },
+  {
+    path: '/order-detail',
+    name: 'OrderDetail',
+    component: () => import('@/views/OrderDetail.vue'),
+    meta: { title: '订单详情', requiresAuth: true }
+  },
+  {
+    path: '/ticket',
+    name: 'Ticket',
+    component: () => import('@/views/Ticket.vue'),
+    meta: { title: '电子票', requiresAuth: true }
+  },
+  {
+    path: '/search',
+    name: 'SearchResults',
+    component: () => import('@/views/SearchResults.vue'),
+    meta: { title: '搜索结果' }
+  },
+  {
+    path: '/admin',
+    name: 'Admin',
+    component: () => import('@/views/Admin.vue'),
+    meta: { title: '管理后台', requiresAuth: true, requiresAdmin: true }
   }
 ]
 
@@ -73,9 +97,12 @@ router.beforeEach((to, from, next) => {
   document.title = to.meta.title ? `${to.meta.title} - 电影购票系统` : '电影购票系统'
 
   const token = localStorage.getItem('token')
+  const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
 
   if (to.meta.requiresAuth && !token) {
     next('/login')
+  } else if (to.meta.requiresAdmin && userInfo.role !== 'ADMIN') {
+    next('/')
   } else {
     next()
   }

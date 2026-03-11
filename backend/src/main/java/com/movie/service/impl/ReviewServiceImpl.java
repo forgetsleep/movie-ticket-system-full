@@ -9,10 +9,12 @@ import com.movie.domain.dto.CreateReviewDTO;
 import com.movie.domain.entity.Movie;
 import com.movie.domain.entity.MovieReview;
 import com.movie.domain.entity.User;
+import com.movie.domain.entity.ReviewLike;
 import com.movie.domain.vo.ReviewVO;
 import com.movie.mapper.MovieMapper;
 import com.movie.mapper.MovieReviewMapper;
 import com.movie.mapper.UserMapper;
+import com.movie.mapper.ReviewLikeMapper;
 import com.movie.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -35,6 +37,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final MovieMapper movieMapper;
     private final UserMapper userMapper;
     private final com.movie.mapper.UserBehaviorMapper userBehaviorMapper;
+    private final ReviewLikeMapper reviewLikeMapper;
 
     @Override
     @Transactional
@@ -75,7 +78,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
-    public Page<ReviewVO> getMovieReviews(Long movieId, Integer page, Integer size) {
+    public Page<ReviewVO> getMovieReviews(Long movieId, Long currentUserId, Integer page, Integer size) {
         LambdaQueryWrapper<MovieReview> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(MovieReview::getMovieId, movieId)
                 .eq(MovieReview::getStatus, 1)
@@ -101,6 +104,26 @@ public class ReviewServiceImpl implements ReviewService {
             userMap = new HashMap<>();
         }
 
+        // Get review IDs that current user has liked
+        final Map<Long, Boolean> likedMap = new HashMap<>();
+        if (currentUserId != null && !reviewPage.getRecords().isEmpty()) {
+            List<Long> reviewIds = reviewPage.getRecords().stream()
+                    .map(MovieReview::getId)
+                    .collect(Collectors.toList());
+
+            List<com.movie.domain.entity.ReviewLike> likes = reviewLikeMapper.selectList(
+                    new LambdaQueryWrapper<com.movie.domain.entity.ReviewLike>()
+                            .eq(com.movie.domain.entity.ReviewLike::getUserId, currentUserId)
+                            .in(com.movie.domain.entity.ReviewLike::getReviewId, reviewIds)
+            );
+
+            for (com.movie.domain.entity.ReviewLike like : likes) {
+                likedMap.put(like.getReviewId(), true);
+            }
+        }
+
+        final Map<Long, Boolean> finalLikedMap = likedMap;
+
         voPage.setRecords(reviewPage.getRecords().stream()
                 .map(review -> {
                     ReviewVO vo = new ReviewVO();
@@ -111,6 +134,9 @@ public class ReviewServiceImpl implements ReviewService {
                         vo.setNickname(user.getNickname());
                         vo.setAvatar(user.getAvatar());
                     }
+                    // Set isLiked and likeCount
+                    vo.setIsLiked(finalLikedMap.containsKey(review.getId()));
+                    vo.setLikeCount(review.getLikeCount() != null ? review.getLikeCount() : 0);
                     return vo;
                 })
                 .collect(Collectors.toList()));
@@ -175,5 +201,50 @@ public class ReviewServiceImpl implements ReviewService {
                 .collect(Collectors.toList()));
 
         return voPage;
+    }
+
+    @Override
+    @Transactional
+    public Boolean toggleLikeReview(Long userId, Long reviewId) {
+        // Check if review exists
+        MovieReview review = reviewMapper.selectById(reviewId);
+        if (review == null) {
+            throw new BusinessException(ResponseCode.NOT_FOUND, "Review not found");
+        }
+
+        // Check if user already liked this review
+        com.movie.domain.entity.ReviewLike existingLike = reviewLikeMapper.selectOne(
+                new LambdaQueryWrapper<com.movie.domain.entity.ReviewLike>()
+                        .eq(com.movie.domain.entity.ReviewLike::getReviewId, reviewId)
+                        .eq(com.movie.domain.entity.ReviewLike::getUserId, userId)
+        );
+
+        if (existingLike != null) {
+            // Unlike - remove the like record
+            reviewLikeMapper.deleteById(existingLike.getId());
+
+            // Decrement like count
+            if (review.getLikeCount() != null && review.getLikeCount() > 0) {
+                review.setLikeCount(review.getLikeCount() - 1);
+                reviewMapper.updateById(review);
+            }
+
+            return false; // Unliked
+        } else {
+            // Like - add a new like record
+            com.movie.domain.entity.ReviewLike newLike = new com.movie.domain.entity.ReviewLike();
+            newLike.setReviewId(reviewId);
+            newLike.setUserId(userId);
+            reviewLikeMapper.insert(newLike);
+
+            // Increment like count
+            if (review.getLikeCount() == null) {
+                review.setLikeCount(0);
+            }
+            review.setLikeCount(review.getLikeCount() + 1);
+            reviewMapper.updateById(review);
+
+            return true; // Liked
+        }
     }
 }

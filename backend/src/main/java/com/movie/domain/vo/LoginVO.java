@@ -26,5 +26,6 @@ public class LoginVO {
         private String email;
         private Integer vipLevel;
         private Integer points;
+        private String role;
     }
 }

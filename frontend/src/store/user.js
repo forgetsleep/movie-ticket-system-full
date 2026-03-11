@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login, register, getUserInfo } from '@/api/user'
+import { login as loginApi, register as registerApi, getCurrentUser } from '@/api/auth'
 
 export const useUserStore = defineStore('user', {
   state: () => ({
@@ -10,13 +10,15 @@ export const useUserStore = defineStore('user', {
   getters: {
     isLoggedIn: (state) => !!state.token,
     vipLevel: (state) => state.userInfo.vipLevel || 1,
-    points: (state) => state.userInfo.points || 0
+    points: (state) => state.userInfo.points || 0,
+    role: (state) => state.userInfo.role || 'USER',
+    isAdmin: (state) => state.userInfo.role === 'ADMIN'
   },
 
   actions: {
     async login(loginForm) {
       try {
-        const res = await login(loginForm)
+        const res = await loginApi(loginForm)
         this.token = res.data.token
         this.userInfo = res.data.userInfo
         localStorage.setItem('token', this.token)
@@ -29,7 +31,7 @@ export const useUserStore = defineStore('user', {
 
     async register(registerForm) {
       try {
-        const res = await register(registerForm)
+        const res = await registerApi(registerForm)
         return res
       } catch (error) {
         throw error
@@ -38,7 +40,7 @@ export const useUserStore = defineStore('user', {
 
     async getUserInfo() {
       try {
-        const res = await getUserInfo()
+        const res = await getCurrentUser()
         this.userInfo = res.data
         localStorage.setItem('userInfo', JSON.stringify(this.userInfo))
         return res

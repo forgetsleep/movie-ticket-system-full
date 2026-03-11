@@ -1,159 +1,225 @@
 <template>
   <div class="movie-detail">
-    <div class="back-header">
-      <el-button link @click="goBack">
-        <el-icon><Back /></el-icon>
-        返回
-      </el-button>
-    </div>
+    <!-- Back Button -->
+    <button class="back-btn" @click="goBack">
+      ← BACK
+    </button>
 
-    <div v-if="loading" class="loading">
-      <el-skeleton :rows="5" animated />
+    <!-- Loading State -->
+    <div v-if="loading" class="loading-screen">
+      <div class="loading-text">LOADING</div>
+      <div class="loading-bar"></div>
     </div>
 
     <div v-else-if="movie" class="detail-container">
       <!-- Movie Info Section -->
-      <el-card class="movie-info-card">
-        <div class="movie-info">
+      <section class="movie-info-section">
+        <div class="poster-wrapper">
           <img :src="movie.poster || 'https://via.placeholder.com/300x450'" class="movie-poster" />
-          <div class="info-content">
-            <h1 class="movie-title">{{ movie.title }}</h1>
-            <div class="movie-meta">
-              <el-rate v-model="displayRating" disabled show-score text-color="#ff9900" />
-              <span class="meta-item">{{ movie.genre }}</span>
-              <span class="meta-item">{{ movie.duration }}分钟</span>
-              <span class="meta-item">{{ formatDate(movie.releaseDate) }}</span>
-            </div>
-            <div class="movie-director">
-              <span class="label">导演：</span>
-              <span>{{ movie.director }}</span>
-            </div>
-            <div class="movie-actors">
-              <span class="label">主演：</span>
-              <span>{{ movie.actors }}</span>
-            </div>
-            <div class="movie-description">
-              <span class="label">简介：</span>
-              <p>{{ movie.description }}</p>
-            </div>
-            <div class="action-buttons">
-              <el-button type="primary" size="large" @click="goToSchedule">
-                立即购票
-              </el-button>
-              <el-button
-                v-if="userStore.isLoggedIn"
-                :type="isFavorite ? 'warning' : 'default'"
-                size="large"
-                @click="handleToggleFavorite"
-              >
-                {{ isFavorite ? '已收藏' : '收藏' }}
-              </el-button>
-            </div>
+          <div class="poster-overlay"></div>
+        </div>
+
+        <div class="info-content">
+          <h1 class="movie-title">{{ movie.title }}</h1>
+
+          <div class="rating-badge">
+            <span class="rating-score">{{ movie.rating.toFixed(1) }}</span>
+            <span class="rating-label">/ 10</span>
+          </div>
+
+          <div class="meta-tags">
+            <span class="tag">{{ movie.genre }}</span>
+            <span class="tag">{{ movie.duration }}分钟</span>
+            <span class="tag">{{ formatDate(movie.releaseDate) }}</span>
+          </div>
+
+          <div class="info-row">
+            <span class="label">DIRECTOR</span>
+            <span class="value">{{ movie.director }}</span>
+          </div>
+
+          <div class="info-row">
+            <span class="label">CAST</span>
+            <span class="value">{{ movie.actors }}</span>
+          </div>
+
+          <div class="description-box">
+            <span class="label">SYNOPSIS</span>
+            <p class="description">{{ movie.description }}</p>
+          </div>
+
+          <div class="action-buttons">
+            <button class="btn-primary" @click="goToSchedule">
+              <span class="btn-text">BUY TICKETS</span>
+              <span class="btn-arrow">→</span>
+            </button>
+
+            <button
+              v-if="userStore.isLoggedIn"
+              class="btn-secondary"
+              :class="{ active: isFavorite }"
+              @click="handleToggleFavorite"
+            >
+              <span class="btn-text">{{ isFavorite ? '★ SAVED' : '☆ SAVE' }}</span>
+            </button>
           </div>
         </div>
-      </el-card>
+      </section>
 
       <!-- Schedules Section -->
-      <el-card class="schedules-card">
-        <template #header>
-          <h3>场次列表</h3>
-        </template>
-        <el-date-picker
-          v-model="selectedDate"
-          type="date"
-          placeholder="选择日期"
-          @change="loadSchedules"
-        />
-        <div v-if="schedules.length === 0" class="empty-schedules">
-          <el-empty description="暂无场次" />
+      <section id="showtimes" class="schedules-section">
+        <div class="section-header">
+          <h2 class="section-title">SHOWTIMES</h2>
         </div>
-        <div v-else class="schedule-list">
+
+        <!-- Date Selection -->
+        <div class="date-selector">
+          <button
+            v-for="dateOption in dateOptions"
+            :key="dateOption.value"
+            :class="['date-btn', { active: isSameDate(selectedDate, dateOption.value) }]"
+            @click="selectDate(dateOption.value)"
+          >
+            <div class="date-weekday">{{ dateOption.weekday }}</div>
+            <div class="date-day">{{ dateOption.day }}</div>
+            <div class="date-month">{{ dateOption.month }}</div>
+          </button>
+        </div>
+
+        <div v-if="scheduleLoading" class="loading-state">
+          <div class="loading-text">LOADING SHOWTIMES...</div>
+        </div>
+
+        <div v-else-if="schedules.length === 0" class="empty-state">
+          <div class="empty-icon">⊘</div>
+          <p>NO SHOWTIMES AVAILABLE FOR THIS DATE</p>
+        </div>
+
+        <div v-else class="schedule-grid">
           <div
             v-for="schedule in schedules"
             :key="schedule.id"
-            class="schedule-item"
+            class="schedule-card"
             @click="selectSchedule(schedule)"
           >
-            <div class="schedule-info">
-              <div class="schedule-time">{{ formatTime(schedule.startTime) }}</div>
-              <div class="schedule-cinema">{{ schedule.cinemaName }}</div>
-              <div class="schedule-hall">{{ schedule.hallName }} ({{ schedule.hallType }})</div>
+            <div class="schedule-time">{{ formatTime(schedule.startTime) }}</div>
+            <div class="schedule-divider"></div>
+            <div class="schedule-details">
+              <div class="cinema-name">{{ schedule.cinemaName }}</div>
+              <div class="hall-info">{{ schedule.hallName }} · {{ schedule.hallType }}</div>
             </div>
-            <div class="schedule-price">
+            <div class="schedule-price-box">
               <span class="price">¥{{ schedule.price }}</span>
-              <el-button type="primary" size="small">选座</el-button>
+              <span class="select-label">SELECT</span>
             </div>
           </div>
         </div>
-      </el-card>
+      </section>
 
       <!-- Reviews Section -->
-      <el-card class="reviews-card">
-        <template #header>
-          <div class="reviews-header">
-            <h3>影评 ({{ reviews.length }})</h3>
-            <el-button
-              v-if="userStore.isLoggedIn && !hasReviewed"
-              type="primary"
-              size="small"
-              @click="showReviewDialog = true"
-            >
-              写影评
-            </el-button>
-          </div>
-        </template>
-        <div v-if="reviews.length === 0" class="empty-reviews">
-          <el-empty description="暂无影评，快来抢沙发吧！" />
+      <section class="reviews-section">
+        <div class="section-header">
+          <h2 class="section-title">REVIEWS ({{ reviews.length }})</h2>
+          <button
+            v-if="userStore.isLoggedIn && !hasReviewed"
+            class="write-review-btn"
+            @click="showReviewDialog = true"
+          >
+            + WRITE REVIEW
+          </button>
         </div>
-        <div v-else class="review-list">
-          <div v-for="review in reviews" :key="review.id" class="review-item">
-            <div class="review-user">
-              <img :src="review.avatar || 'https://via.placeholder.com/40'" class="user-avatar" />
-              <div class="user-info">
-                <div class="username">{{ review.nickname || review.username }}</div>
-                <el-rate v-model="review.rating" disabled size="small" />
+
+        <div v-if="reviews.length === 0" class="empty-state">
+          <div class="empty-icon">⊘</div>
+          <p>NO REVIEWS YET - BE FIRST!</p>
+        </div>
+
+        <div v-else class="review-grid">
+          <div v-for="review in reviews" :key="review.id" class="review-card">
+            <div class="review-header">
+              <div class="reviewer-avatar">
+                <img :src="review.avatar || 'https://via.placeholder.com/40'" />
+              </div>
+              <div class="reviewer-info">
+                <div class="reviewer-name">{{ review.nickname || review.username }}</div>
+                <div class="review-rating">
+                  <span v-for="i in 5" :key="i" class="star" :class="{ filled: i <= review.rating }">★</span>
+                </div>
               </div>
             </div>
-            <div class="review-content">{{ review.content }}</div>
-            <div class="review-time">{{ formatDateTime(review.createTime) }}</div>
+            <div class="review-text">{{ review.content }}</div>
+            <div class="review-footer">
+              <div class="review-date">{{ formatDateTime(review.createTime) }}</div>
+              <button
+                v-if="userStore.isLoggedIn"
+                class="like-btn"
+                :class="{ liked: review.isLiked }"
+                @click="handleLikeReview(review)"
+              >
+                <span class="like-icon">{{ review.isLiked ? '♥' : '♡' }}</span>
+                <span class="like-count">{{ review.likeCount || 0 }}</span>
+              </button>
+              <div v-else class="like-count-display">
+                <span class="like-icon">♡</span>
+                <span class="like-count">{{ review.likeCount || 0 }}</span>
+              </div>
+            </div>
           </div>
         </div>
-      </el-card>
+      </section>
     </div>
 
     <!-- Review Dialog -->
-    <el-dialog v-model="showReviewDialog" title="写影评" width="500px">
-      <el-form :model="reviewForm" :rules="reviewRules" ref="reviewFormRef" label-width="60px">
-        <el-form-item label="评分" prop="rating">
-          <el-rate v-model="reviewForm.rating" />
-        </el-form-item>
-        <el-form-item label="内容" prop="content">
-          <el-input
-            v-model="reviewForm.content"
-            type="textarea"
-            :rows="4"
-            placeholder="说说你的看法..."
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showReviewDialog = false">取消</el-button>
-        <el-button type="primary" @click="submitReview">发布</el-button>
-      </template>
-    </el-dialog>
+    <div v-if="showReviewDialog" class="dialog-overlay" @click.self="showReviewDialog = false">
+      <div class="dialog-box">
+        <div class="dialog-header">
+          <h3>WRITE A REVIEW</h3>
+          <button class="dialog-close" @click="showReviewDialog = false">×</button>
+        </div>
+
+        <div class="dialog-body">
+          <div class="form-group">
+            <label class="form-label">RATING</label>
+            <div class="rating-input">
+              <span
+                v-for="i in 5"
+                :key="i"
+                class="rating-star"
+                :class="{ active: i <= reviewForm.rating }"
+                @click="reviewForm.rating = i"
+              >★</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">YOUR THOUGHTS</label>
+            <textarea
+              v-model="reviewForm.content"
+              class="form-textarea"
+              rows="5"
+              placeholder="Share your thoughts..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="dialog-footer">
+          <button class="btn-cancel" @click="showReviewDialog = false">CANCEL</button>
+          <button class="btn-submit" @click="submitReview">PUBLISH</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
-import { getMovieDetail, getNowShowing } from '@/api/movie'
+import { getMovieDetail } from '@/api/movie'
 import { getScheduleByMovie } from '@/api/schedule'
-import { getMovieReviews, createReview } from '@/api/review'
+import { getMovieReviews, createReview, toggleLikeReview } from '@/api/review'
 import { toggleFavorite } from '@/api/recommend'
 import { ElMessage } from 'element-plus'
-import { Back } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -163,34 +229,55 @@ const movie = ref(null)
 const loading = ref(true)
 const schedules = ref([])
 const reviews = ref([])
+const scheduleLoading = ref(false)
+// 默认查询今天的场次
 const selectedDate = ref(new Date())
 const isFavorite = ref(false)
 const showReviewDialog = ref(false)
-const reviewFormRef = ref(null)
 
 const reviewForm = ref({
   rating: 5,
   content: ''
 })
 
-const reviewRules = {
-  rating: [{ required: true, message: '请选择评分', trigger: 'change' }],
-  content: [{ required: true, message: '请输入内容', trigger: 'blur' }]
-}
+// 生成日期选项（今天及未来6天）
+const dateOptions = computed(() => {
+  const options = []
+  const weekdays = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+  const today = new Date()
 
-const displayRating = computed(() => {
-  return movie.value ? movie.value.rating / 2 : 0
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(today)
+    date.setDate(today.getDate() + i)
+
+    options.push({
+      value: date,
+      weekday: weekdays[date.getDay()],
+      day: date.getDate(),
+      month: date.getMonth() + 1
+    })
+  }
+
+  return options
 })
 
 const hasReviewed = computed(() => {
-  if (!userStore.userInfo.id || !reviews.value) return false
+  if (!userStore.userInfo?.id || !reviews.value) return false
   return reviews.value.some(r => r.userId === userStore.userInfo.id)
 })
 
 const loadMovie = async () => {
+  const startTime = Date.now()
   try {
     const res = await getMovieDetail(route.params.id)
     movie.value = res.data
+
+    // 确保loading至少显示500ms，避免闪烁
+    const elapsedTime = Date.now() - startTime
+    const minLoadingTime = 500
+    if (elapsedTime < minLoadingTime) {
+      await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime))
+    }
   } catch (error) {
     ElMessage.error('电影信息加载失败')
   } finally {
@@ -200,11 +287,31 @@ const loadMovie = async () => {
 
 const loadSchedules = async () => {
   try {
+    scheduleLoading.value = true
     const date = selectedDate.value.toISOString().split('T')[0]
+    const startTime = Date.now()
+
     const res = await getScheduleByMovie(route.params.id, { date })
-    schedules.value = res.data || []
+    const allSchedules = res.data || []
+
+    // 过滤掉已过期的场次（结束时间早于当前时间）
+    const now = new Date()
+    schedules.value = allSchedules.filter(schedule => {
+      const endTime = new Date(schedule.endTime)
+      return endTime > now
+    })
+
+    // 确保loading至少显示400ms，避免闪烁
+    const elapsedTime = Date.now() - startTime
+    const minLoadingTime = 400
+    if (elapsedTime < minLoadingTime) {
+      await new Promise(resolve => setTimeout(resolve, minLoadingTime - elapsedTime))
+    }
   } catch (error) {
     console.error('Failed to load schedules:', error)
+    schedules.value = []
+  } finally {
+    scheduleLoading.value = false
   }
 }
 
@@ -232,12 +339,29 @@ const formatDateTime = (datetime) => {
   return new Date(datetime).toLocaleString('zh-CN')
 }
 
+const isSameDate = (date1, date2) => {
+  if (!date1 || !date2) return false
+  const d1 = new Date(date1)
+  const d2 = new Date(date2)
+  return d1.getFullYear() === d2.getFullYear() &&
+         d1.getMonth() === d2.getMonth() &&
+         d1.getDate() === d2.getDate()
+}
+
+const selectDate = (date) => {
+  selectedDate.value = date
+}
+
 const goBack = () => {
   router.back()
 }
 
 const goToSchedule = () => {
-  router.push({ name: 'CinemaList', query: { movieId: movie.value.id } })
+  // 平滑滚动到场次列表区域
+  const showtimesSection = document.getElementById('showtimes')
+  if (showtimesSection) {
+    showtimesSection.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 }
 
 const selectSchedule = (schedule) => {
@@ -263,7 +387,11 @@ const handleToggleFavorite = async () => {
 }
 
 const submitReview = async () => {
-  await reviewFormRef.value.validate()
+  if (!reviewForm.value.content.trim()) {
+    ElMessage.warning('请输入影评内容')
+    return
+  }
+
   try {
     await createReview({
       movieId: movie.value.id,
@@ -278,207 +406,771 @@ const submitReview = async () => {
   }
 }
 
+const handleLikeReview = async (review) => {
+  if (!userStore.isLoggedIn) {
+    ElMessage.warning('请先登录')
+    return
+  }
+
+  try {
+    const isLiked = await toggleLikeReview(review.id)
+    review.isLiked = isLiked
+    review.likeCount = isLiked ? (review.likeCount || 0) + 1 : Math.max(0, (review.likeCount || 0) - 1)
+    ElMessage.success(isLiked ? '点赞成功' : '取消点赞')
+  } catch (error) {
+    ElMessage.error('操作失败')
+  }
+}
+
 onMounted(() => {
   loadMovie()
   loadSchedules()
   loadReviews()
 })
+
+// 监听日期变化，重新加载场次
+watch(selectedDate, () => {
+  loadSchedules()
+})
 </script>
 
 <style scoped>
 .movie-detail {
-  max-width: 1000px;
+  max-width: 1400px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 40px 20px;
+  min-height: 100vh;
+  background: var(--color-bg);
 }
 
-.back-header {
-  margin-bottom: 20px;
+/* Back Button */
+.back-btn {
+  background: transparent;
+  border: 3px solid var(--color-border);
+  color: var(--color-text);
+  padding: 12px 24px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-bottom: 30px;
+  box-shadow: 4px 4px 0 var(--color-accent);
 }
 
+.back-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--color-accent);
+}
+
+.back-btn:active {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 var(--color-accent);
+}
+
+/* Loading State */
+/* Detail Container */
 .detail-container {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* Movie Info Section */
+.movie-info-section {
+  display: grid;
+  grid-template-columns: 350px 1fr;
+  gap: 40px;
+  padding: 40px;
+  background: var(--color-surface);
+  border: 3px solid var(--color-border);
+  box-shadow: 8px 8px 0 var(--color-accent2);
+}
+
+.poster-wrapper {
+  position: relative;
+}
+
+.movie-poster {
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  border: 3px solid var(--color-border);
+  box-shadow: 6px 6px 0 var(--color-accent);
+}
+
+.poster-overlay {
+  position: absolute;
+  top: -10px;
+  left: -10px;
+  right: -10px;
+  bottom: -10px;
+  border: 3px solid var(--color-accent);
+  z-index: -1;
+}
+
+.info-content {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
-.movie-info-card {
-  margin-bottom: 20px;
-}
-
-.movie-info {
-  display: flex;
-  gap: 30px;
-}
-
-.movie-poster {
-  width: 300px;
-  height: 450px;
-  object-fit: cover;
-  border-radius: 8px;
-}
-
-.info-content {
-  flex: 1;
-}
-
 .movie-title {
-  font-size: 32px;
-  margin: 0 0 20px 0;
-  color: #303133;
+  font-family: var(--font-display);
+  font-size: 48px;
+  line-height: 1.1;
+  color: var(--color-text);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: -2px;
 }
 
-.movie-meta {
+.rating-badge {
+  display: inline-flex;
+  align-items: baseline;
+  background: var(--color-accent);
+  padding: 8px 16px;
+  border: 3px solid var(--color-text);
+  box-shadow: 4px 4px 0 var(--color-text);
+  width: fit-content;
+}
+
+.rating-score {
+  font-family: var(--font-display);
+  font-size: 36px;
+  color: var(--color-bg);
+}
+
+.rating-label {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-bg);
+  margin-left: 4px;
+}
+
+.meta-tags {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.tag {
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.info-row {
+  display: flex;
   gap: 15px;
-  margin-bottom: 20px;
-}
-
-.meta-item {
-  color: #606266;
-}
-
-.movie-director,
-.movie-actors,
-.movie-description {
-  margin-bottom: 15px;
-  color: #606266;
+  padding: 12px 0;
+  border-bottom: 2px solid var(--color-border);
 }
 
 .label {
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: bold;
-  margin-right: 5px;
+  color: var(--color-accent);
+  min-width: 100px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
 }
 
-.movie-description p {
-  margin: 5px 0 0 0;
+.value {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
   line-height: 1.6;
 }
 
+.description-box {
+  background: var(--color-surface);
+  padding: 20px;
+  border: 3px solid var(--color-border);
+}
+
+.description {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+  line-height: 1.8;
+  margin: 10px 0 0 0;
+}
+
+/* Action Buttons */
 .action-buttons {
   display: flex;
   gap: 15px;
   margin-top: 20px;
 }
 
-.schedules-card,
-.reviews-card {
+.btn-primary {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: 3px solid var(--color-text);
+  padding: 16px 32px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 6px 6px 0 var(--color-text);
+  transition: all 0.2s;
+}
+
+.btn-primary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--color-text);
+}
+
+.btn-primary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 4px 4px 0 var(--color-text);
+}
+
+.btn-secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 3px solid var(--color-border);
+  padding: 16px 32px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 6px 6px 0 var(--color-border);
+  transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 var(--color-border);
+}
+
+.btn-secondary.active {
+  background: var(--color-accent2);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+
+.btn-arrow {
+  font-size: 24px;
+}
+
+/* Section Styles */
+.schedules-section,
+.reviews-section {
+  background: var(--color-surface);
+  border: 3px solid var(--color-border);
+  padding: 40px;
+  box-shadow: 8px 8px 0 var(--color-accent);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: 36px;
+  color: var(--color-text);
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: -1px;
+}
+
+/* Date Selector */
+.date-selector {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 30px;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.date-btn {
+  flex: 0 0 auto;
+  min-width: 80px;
+  padding: 16px 12px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.date-btn:hover {
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+}
+
+.date-btn.active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 15px var(--color-accent);
+}
+
+.date-weekday {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--color-text-dim);
+  letter-spacing: 1px;
+}
+
+.date-day {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--color-text);
+  line-height: 1;
+}
+
+.date-month {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-dim);
+  letter-spacing: 1px;
+}
+
+.date-picker {
+  background: var(--color-bg);
+  border: 3px solid var(--color-border);
+  padding: 10px 15px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.date-picker::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+}
+
+/* Loading State */
+/* Empty State */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.empty-icon {
+  font-size: 64px;
+  color: var(--color-border);
   margin-bottom: 20px;
 }
 
-.schedule-list {
-  margin-top: 20px;
+.empty-state p {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+  letter-spacing: 2px;
 }
 
-.schedule-item {
+/* Schedule Grid */
+.schedule-grid {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 15px;
-  border: 1px solid #ebeef5;
-  border-radius: 4px;
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.schedule-item:hover {
-  border-color: #409eff;
-  box-shadow: 0 2px 12px rgba(64, 158, 255, 0.2);
-}
-
-.schedule-info {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-}
-
-.schedule-time {
-  font-size: 20px;
-  font-weight: bold;
-  color: #409eff;
-  min-width: 80px;
-}
-
-.schedule-cinema {
-  font-weight: bold;
-}
-
-.schedule-hall {
-  color: #909399;
-}
-
-.schedule-price {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 15px;
 }
 
-.price {
-  font-size: 24px;
-  font-weight: bold;
-  color: #f56c6c;
-}
-
-.reviews-header {
-  display: flex;
-  justify-content: space-between;
+.schedule-card {
+  display: grid;
+  grid-template-columns: 120px 1fr auto;
+  gap: 20px;
   align-items: center;
+  background: var(--color-bg);
+  border: 3px solid var(--color-border);
+  padding: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-.review-list {
-  margin-top: 20px;
+.schedule-card:hover {
+  border-color: var(--color-accent);
+  box-shadow: 6px 6px 0 var(--color-accent);
+  transform: translate(-2px, -2px);
 }
 
-.review-item {
-  padding: 15px 0;
-  border-bottom: 1px solid #ebeef5;
+.schedule-time {
+  font-family: var(--font-display);
+  font-size: 32px;
+  color: var(--color-accent);
 }
 
-.review-item:last-child {
-  border-bottom: none;
-}
-
-.review-user {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.user-avatar {
-  width: 40px;
+.schedule-divider {
+  width: 2px;
   height: 40px;
-  border-radius: 50%;
+  background: var(--color-border);
 }
 
-.user-info {
+.schedule-details {
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
 
-.username {
-  font-weight: bold;
+.cinema-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  color: var(--color-text);
 }
 
-.review-content {
-  margin: 10px 0;
-  line-height: 1.6;
+.hall-info {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  opacity: 0.7;
+  text-transform: uppercase;
 }
 
-.review-time {
-  color: #909399;
-  font-size: 14px;
+.schedule-price-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
 }
 
-.loading {
+.schedule-price-box .price {
+  font-family: var(--font-display);
+  font-size: 28px;
+  color: var(--color-accent2);
+}
+
+.select-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* Review Grid */
+.review-grid {
+  display: grid;
+  gap: 20px;
+}
+
+.review-card {
+  background: var(--color-bg);
+  border: 3px solid var(--color-border);
   padding: 20px;
 }
 
-.empty-schedules,
-.empty-reviews {
-  padding: 40px 0;
+.review-header {
+  display: flex;
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.reviewer-avatar {
+  width: 50px;
+  height: 50px;
+  border: 2px solid var(--color-accent);
+  flex-shrink: 0;
+}
+
+.reviewer-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reviewer-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.reviewer-name {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--color-text);
+  text-transform: uppercase;
+}
+
+.review-rating {
+  display: flex;
+  gap: 2px;
+}
+
+.review-rating .star {
+  color: var(--color-border);
+  font-size: 16px;
+}
+
+.review-rating .star.filled {
+  color: var(--color-accent);
+}
+
+.review-text {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+  line-height: 1.6;
+  margin-bottom: 15px;
+}
+
+.review-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid var(--color-border);
+}
+
+.review-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-text);
+  opacity: 0.5;
+  text-transform: uppercase;
+}
+
+.like-btn {
+  background: transparent;
+  border: 2px solid var(--color-border);
+  color: var(--color-text-dim);
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.like-btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--color-accent);
+}
+
+.like-btn.liked {
+  border-color: var(--color-accent2);
+  color: var(--color-accent2);
+}
+
+.like-btn.liked .like-icon {
+  color: var(--color-accent2);
+}
+
+.like-icon {
+  font-size: 16px;
+  transition: all 0.2s;
+}
+
+.like-count {
+  font-weight: bold;
+  min-width: 20px;
   text-align: center;
+}
+
+.like-count-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-dim);
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.like-count-display .like-icon {
+  font-size: 16px;
+}
+
+
+.write-review-btn {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: 3px solid var(--color-text);
+  padding: 12px 24px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 4px 4px 0 var(--color-text);
+  transition: all 0.2s;
+}
+
+.write-review-btn:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 6px 6px 0 var(--color-text);
+}
+
+/* Dialog */
+.dialog-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(5, 5, 5, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.dialog-box {
+  background: var(--color-surface);
+  border: 3px solid var(--color-border);
+  box-shadow: 12px 12px 0 var(--color-accent);
+  max-width: 500px;
+  width: 100%;
+}
+
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  border-bottom: 3px solid var(--color-border);
+}
+
+.dialog-header h3 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  color: var(--color-text);
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.dialog-close {
+  background: transparent;
+  border: none;
+  color: var(--color-text);
+  font-size: 36px;
+  cursor: pointer;
+  padding: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+}
+
+.dialog-body {
+  padding: 20px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: bold;
+  color: var(--color-accent);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 10px;
+}
+
+.rating-input {
+  display: flex;
+  gap: 5px;
+}
+
+.rating-star {
+  font-size: 32px;
+  color: var(--color-border);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.rating-star:hover,
+.rating-star.active {
+  color: var(--color-accent);
+}
+
+.form-textarea {
+  width: 100%;
+  background: var(--color-bg);
+  border: 3px solid var(--color-border);
+  padding: 15px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--color-text);
+  resize: vertical;
+  font-family: var(--font-mono);
+}
+
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
+.dialog-footer {
+  display: flex;
+  gap: 15px;
+  padding: 20px;
+  border-top: 3px solid var(--color-border);
+  justify-content: flex-end;
+}
+
+.btn-cancel,
+.btn-submit {
+  padding: 12px 24px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  border: 3px solid var(--color-text);
+}
+
+.btn-cancel {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.btn-submit {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* Responsive */
+@media (max-width: 900px) {
+  .movie-info-section {
+    grid-template-columns: 1fr;
+  }
+
+  .poster-wrapper {
+    max-width: 350px;
+    margin: 0 auto;
+  }
+
+  .schedule-card {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .schedule-divider {
+    display: none;
+  }
 }
 </style>

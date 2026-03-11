@@ -8,6 +8,7 @@ import com.movie.common.constants.Constants;
 import com.movie.common.exception.BusinessException;
 import com.movie.common.result.ResponseCode;
 import com.movie.domain.dto.CreateOrderDTO;
+import com.movie.domain.dto.RefundRequestDTO;
 import com.movie.domain.entity.*;
 import com.movie.domain.vo.OrderVO;
 import com.movie.mapper.*;
@@ -47,6 +48,7 @@ public class OrderServiceImpl implements OrderService {
     private final UserCouponMapper userCouponMapper;
     private final CouponTemplateMapper couponTemplateMapper;
     private final UserBehaviorMapper userBehaviorMapper;
+    private final RefundRecordMapper refundRecordMapper;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
 
@@ -141,10 +143,12 @@ public class OrderServiceImpl implements OrderService {
 
             // Generate order number
             String orderNo = generateOrderNo();
+            String ticketNo = generateTicketNo();
 
             // Create order
             Order order = new Order();
             order.setOrderNo(orderNo);
+            order.setTicketNo(ticketNo);
             order.setUserId(userId);
             order.setScheduleId(createOrderDTO.getScheduleId());
             try {
@@ -260,6 +264,101 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional
+    public void cancelOrder(Long orderId) {
+        Order order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException(ResponseCode.ORDER_NOT_FOUND);
+        }
+
+        if (order.getStatus() != Constants.ORDER_STATUS_PENDING) {
+            throw new BusinessException(ResponseCode.ORDER_CANNOT_CANCEL);
+        }
+
+        // Update order status
+        order.setStatus(Constants.ORDER_STATUS_CANCELLED);
+        orderMapper.updateById(order);
+
+        // Release seats
+        try {
+            List<CreateOrderDTO.SeatSelection> seats = objectMapper.readValue(
+                    order.getSeats(), new TypeReference<List<CreateOrderDTO.SeatSelection>>() {}
+            );
+            List<String> seatCodes = seats.stream()
+                    .map(CreateOrderDTO.SeatSelection::getSeatCode)
+                    .collect(Collectors.toList());
+            updateSeatStatus(order.getScheduleId(), seatCodes, Constants.SEAT_STATUS_AVAILABLE, null);
+            unlockSeats(order.getScheduleId(), seatCodes);
+        } catch (Exception e) {
+            log.error("Error releasing seats for order: {}", orderId, e);
+        }
+
+        // Refund points if used
+        if (order.getPointsUsed() > 0) {
+            VipMember vipMember = vipMemberMapper.selectOne(
+                    new LambdaQueryWrapper<VipMember>().eq(VipMember::getUserId, order.getUserId())
+            );
+            if (vipMember != null) {
+                vipMember.setPoints(vipMember.getPoints() + order.getPointsUsed());
+                vipMemberMapper.updateById(vipMember);
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void updateOrderStatus(String orderNo, Integer status) {
+        Order order = orderMapper.selectOne(
+                new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo)
+        );
+
+        if (order == null) {
+            throw new BusinessException(ResponseCode.ORDER_NOT_FOUND);
+        }
+
+        order.setStatus(status);
+
+        // If paid, update seat status to sold and unlock Redis
+        if (status.equals(Constants.ORDER_STATUS_PAID)) {
+            order.setPayTime(LocalDateTime.now());
+
+            // Add points to user
+            if (order.getPointsEarned() > 0) {
+                VipMember vipMember = vipMemberMapper.selectOne(
+                        new LambdaQueryWrapper<VipMember>().eq(VipMember::getUserId, order.getUserId())
+                );
+                if (vipMember != null) {
+                    vipMember.setPoints(vipMember.getPoints() + order.getPointsEarned());
+                    vipMemberMapper.updateById(vipMember);
+                }
+            }
+
+            // Update seat status to sold
+            try {
+                List<CreateOrderDTO.SeatSelection> seats = objectMapper.readValue(
+                        order.getSeats(), new TypeReference<List<CreateOrderDTO.SeatSelection>>() {}
+                );
+                List<String> seatCodes = seats.stream()
+                        .map(CreateOrderDTO.SeatSelection::getSeatCode)
+                        .collect(Collectors.toList());
+                updateSeatStatus(order.getScheduleId(), seatCodes, Constants.SEAT_STATUS_SOLD, order.getUserId());
+                unlockSeats(order.getScheduleId(), seatCodes);
+
+                // Record user behavior
+                UserBehavior behavior = new UserBehavior();
+                behavior.setUserId(order.getUserId());
+                behavior.setMovieId(getMovieIdByScheduleId(order.getScheduleId()));
+                behavior.setBehaviorType(Constants.BEHAVIOR_TYPE_PURCHASE);
+                userBehaviorMapper.insert(behavior);
+            } catch (Exception e) {
+                log.error("Error updating seats for order: {}", order.getId(), e);
+            }
+        }
+
+        orderMapper.updateById(order);
+    }
+
+    @Override
     public boolean lockSeats(Long scheduleId, Long userId, List<String> seatCodes) {
         String lockKey = Constants.REDIS_KEY_SEAT_LOCK + scheduleId;
 
@@ -364,6 +463,14 @@ public class OrderServiceImpl implements OrderService {
     }
 
     /**
+     * Generate ticket number
+     */
+    private String generateTicketNo() {
+        return "TKT" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) +
+                UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+    }
+
+    /**
      * Convert Order entity to OrderVO
      */
     private OrderVO convertToVO(Order order) {
@@ -378,7 +485,9 @@ public class OrderServiceImpl implements OrderService {
             Cinema cinema = hall != null ? cinemaMapper.selectById(hall.getCinemaId()) : null;
 
             vo.setMovieTitle(movie != null ? movie.getTitle() : null);
+            vo.setMoviePoster(movie != null ? movie.getPoster() : null);
             vo.setHallName(hall != null ? hall.getName() : null);
+            vo.setHallType(hall != null ? hall.getType() : null);
             vo.setCinemaName(cinema != null ? cinema.getName() : null);
             vo.setStartTime(schedule.getStartTime());
         }
@@ -402,5 +511,104 @@ public class OrderServiceImpl implements OrderService {
         }
 
         return vo;
+    }
+
+    /**
+     * Get movie ID by schedule ID
+     */
+    private Long getMovieIdByScheduleId(Long scheduleId) {
+        MovieSchedule schedule = scheduleMapper.selectById(scheduleId);
+        return schedule != null ? schedule.getMovieId() : null;
+    }
+
+    @Override
+    @Transactional
+    public void requestRefund(Long userId, RefundRequestDTO request) {
+        // Get order
+        Order order = orderMapper.selectById(request.getOrderId());
+        if (order == null) {
+            throw new BusinessException(ResponseCode.ORDER_NOT_FOUND);
+        }
+
+        // Verify ownership
+        if (!order.getUserId().equals(userId)) {
+            throw new BusinessException(ResponseCode.FORBIDDEN);
+        }
+
+        // Check order status - only paid orders can be refunded
+        if (order.getStatus() != Constants.ORDER_STATUS_PAID) {
+            throw new BusinessException(ResponseCode.ORDER_CANNOT_CANCEL);
+        }
+
+        // Get schedule to check showtime
+        MovieSchedule schedule = scheduleMapper.selectById(order.getScheduleId());
+        if (schedule == null) {
+            throw new BusinessException(ResponseCode.SCHEDULE_NOT_FOUND);
+        }
+
+        // Check if it's too late to refund (must be at least 30 minutes before showtime)
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime showtime = schedule.getStartTime();
+        LocalDateTime refundDeadline = showtime.minusMinutes(Constants.REFUND_TIME_LIMIT);
+
+        if (now.isAfter(refundDeadline)) {
+            throw new BusinessException(ResponseCode.ERROR,
+                "Refund not allowed less than " + Constants.REFUND_TIME_LIMIT + " minutes before showtime");
+        }
+
+        // Create refund record
+        RefundRecord refundRecord = new RefundRecord();
+        refundRecord.setOrderId(order.getId());
+        refundRecord.setOrderNo(order.getOrderNo());
+        refundRecord.setUserId(userId);
+        refundRecord.setRefundAmount(order.getFinalAmount());
+        refundRecord.setPointsRefunded(order.getPointsUsed());
+        refundRecord.setCouponReturned(order.getCouponId() != null ? 1 : 0);
+        refundRecord.setReason(request.getReason());
+        refundRecord.setStatus(Constants.REFUND_STATUS_APPROVED); // Auto-approve for now
+        refundRecord.setApproveTime(LocalDateTime.now());
+        refundRecord.setRefundTime(LocalDateTime.now());
+
+        refundRecordMapper.insert(refundRecord);
+
+        // Update order status to refunded
+        order.setStatus(Constants.ORDER_STATUS_REFUNDED);
+        orderMapper.updateById(order);
+
+        // Refund points if used
+        if (order.getPointsUsed() != null && order.getPointsUsed() > 0) {
+            VipMember vipMember = vipMemberMapper.selectOne(
+                new LambdaQueryWrapper<VipMember>().eq(VipMember::getUserId, userId)
+            );
+            if (vipMember != null) {
+                vipMember.setPoints(vipMember.getPoints() + order.getPointsUsed());
+                vipMemberMapper.updateById(vipMember);
+            }
+        }
+
+        // Return coupon if used
+        if (order.getCouponId() != null) {
+            UserCoupon userCoupon = userCouponMapper.selectById(order.getCouponId());
+            if (userCoupon != null) {
+                userCoupon.setStatus(Constants.COUPON_STATUS_UNUSED);
+                userCouponMapper.updateById(userCoupon);
+            }
+        }
+
+        // Release seats
+        try {
+            List<CreateOrderDTO.SeatSelection> seats = objectMapper.readValue(
+                order.getSeats(), new TypeReference<List<CreateOrderDTO.SeatSelection>>() {}
+            );
+            List<String> seatCodes = seats.stream()
+                .map(CreateOrderDTO.SeatSelection::getSeatCode)
+                .collect(Collectors.toList());
+            updateSeatStatus(order.getScheduleId(), seatCodes, Constants.SEAT_STATUS_AVAILABLE, null);
+            unlockSeats(order.getScheduleId(), seatCodes);
+        } catch (Exception e) {
+            log.error("Error releasing seats for refund: {}", order.getId(), e);
+        }
+
+        log.info("Order {} refunded successfully for user {}", order.getOrderNo(), userId);
     }
 }

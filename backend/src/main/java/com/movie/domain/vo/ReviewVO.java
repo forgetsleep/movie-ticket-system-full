@@ -17,5 +17,7 @@ public class ReviewVO {
     private String avatar;
     private Integer rating;
     private String content;
+    private Integer likeCount;
+    private Boolean isLiked;
     private LocalDateTime createTime;
 }

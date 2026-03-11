@@ -27,6 +27,8 @@ public class MovieReview implements Serializable {
 
     private Integer status;
 
+    private Integer likeCount;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 }

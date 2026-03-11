@@ -46,7 +46,8 @@ public class VipServiceImpl implements VipService {
                 null,
                 null,
                 vipMember.getVipLevel(),
-                vipMember.getPoints()
+                vipMember.getPoints(),
+                null
         );
     }
 
