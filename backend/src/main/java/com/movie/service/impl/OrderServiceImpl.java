@@ -12,6 +12,7 @@ import com.movie.domain.dto.RefundRequestDTO;
 import com.movie.domain.entity.*;
 import com.movie.domain.vo.OrderVO;
 import com.movie.mapper.*;
+import com.movie.service.MessageService;
 import com.movie.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,6 +52,7 @@ public class OrderServiceImpl implements OrderService {
     private final RefundRecordMapper refundRecordMapper;
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional
@@ -261,6 +263,14 @@ public class OrderServiceImpl implements OrderService {
                 vipMemberMapper.updateById(vipMember);
             }
         }
+
+        // Send cancellation notification
+        messageService.sendOrderMessage(
+                userId,
+                orderId,
+                "订单已取消",
+                "您的订单已取消，如有疑问请联系客服"
+        );
     }
 
     @Override
@@ -303,6 +313,14 @@ public class OrderServiceImpl implements OrderService {
                 vipMemberMapper.updateById(vipMember);
             }
         }
+
+        // Send cancellation notification
+        messageService.sendOrderMessage(
+                order.getUserId(),
+                orderId,
+                "订单已取消",
+                "您的订单已取消，如有疑问请联系客服"
+        );
     }
 
     @Override
@@ -353,6 +371,14 @@ public class OrderServiceImpl implements OrderService {
             } catch (Exception e) {
                 log.error("Error updating seats for order: {}", order.getId(), e);
             }
+
+            // Send payment success notification
+            messageService.sendOrderMessage(
+                    order.getUserId(),
+                    order.getId(),
+                    "订单支付成功",
+                    String.format("您的订单 %s 已支付成功，祝您观影愉快！", orderNo)
+            );
         }
 
         orderMapper.updateById(order);

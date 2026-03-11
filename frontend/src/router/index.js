@@ -84,6 +84,18 @@ const routes = [
     name: 'Admin',
     component: () => import('@/views/Admin.vue'),
     meta: { title: '管理后台', requiresAuth: true, requiresAdmin: true }
+  },
+  {
+    path: '/coupon-center',
+    name: 'CouponCenter',
+    component: () => import('@/views/CouponCenter.vue'),
+    meta: { title: '优惠券中心', requiresAuth: true }
+  },
+  {
+    path: '/message-center',
+    name: 'MessageCenter',
+    component: () => import('@/views/MessageCenter.vue'),
+    meta: { title: '消息中心', requiresAuth: true }
   }
 ]
 

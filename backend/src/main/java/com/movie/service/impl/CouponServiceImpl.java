@@ -13,6 +13,7 @@ import com.movie.mapper.CouponTemplateMapper;
 import com.movie.mapper.UserCouponMapper;
 import com.movie.mapper.VipMemberMapper;
 import com.movie.service.CouponService;
+import com.movie.service.MessageService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -36,6 +37,7 @@ public class CouponServiceImpl implements CouponService {
     private final UserCouponMapper userCouponMapper;
     private final VipMemberMapper vipMemberMapper;
     private final StringRedisTemplate redisTemplate;
+    private final MessageService messageService;
 
     @Override
     public List<CouponTemplateVO> getAvailableTemplates() {
@@ -93,12 +95,16 @@ public class CouponServiceImpl implements CouponService {
 
         // Check stock using Redis
         String stockKey = Constants.REDIS_KEY_COUPON_STOCK + templateId;
-        Long remaining = redisTemplate.opsForValue().decrement(stockKey);
-        if (remaining == null) {
-            // Initialize stock in Redis
+
+        // Get current stock from Redis or initialize from database
+        String currentStock = redisTemplate.opsForValue().get(stockKey);
+        if (currentStock == null) {
+            // Initialize stock in Redis from database
             redisTemplate.opsForValue().set(stockKey, String.valueOf(template.getRemainingStock()), 1, TimeUnit.DAYS);
-            remaining = redisTemplate.opsForValue().decrement(stockKey);
         }
+
+        // Decrement stock
+        Long remaining = redisTemplate.opsForValue().decrement(stockKey);
 
         if (remaining < 0) {
             redisTemplate.opsForValue().increment(stockKey);
@@ -139,6 +145,16 @@ public class CouponServiceImpl implements CouponService {
             // Update template stock in database
             template.setRemainingStock(template.getRemainingStock() - 1);
             couponTemplateMapper.updateById(template);
+
+            // Send coupon claim notification
+            messageService.sendCouponMessage(
+                    userId,
+                    userCoupon.getId(),
+                    "优惠券领取成功",
+                    String.format("恭喜您成功领取优惠券「%s」，有效期至 %s",
+                            template.getName(),
+                            userCoupon.getExpireTime().toLocalDate())
+            );
 
         } catch (BusinessException e) {
             // Rollback Redis stock

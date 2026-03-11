@@ -9,6 +9,14 @@
           <span class="brand-name">CINEMA</span>
           <span class="brand-bracket">]</span>
         </div>
+        <div class="nav-actions">
+          <!-- Message Notification -->
+          <MessageNotification />
+          <!-- Quick Links -->
+          <button class="btn-nav" @click="goToCouponCenter">COUPONS</button>
+          <button class="btn-nav" @click="goToMember">MEMBER</button>
+          <button class="btn-nav" @click="goToMessages">MESSAGES</button>
+        </div>
       </div>
     </nav>
 
@@ -284,6 +292,7 @@ import { useUserStore } from '@/store/user'
 import { getUserInfo, updateUserInfo, changePassword } from '@/api/user'
 import { getUserOrders, cancelOrder as cancelOrderApi } from '@/api/order'
 import { ElMessage } from 'element-plus'
+import MessageNotification from '@/components/MessageNotification.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -515,6 +524,18 @@ const goBack = () => {
 
 const goHome = () => {
   router.push('/')
+}
+
+const goToCouponCenter = () => {
+  router.push('/coupon-center')
+}
+
+const goToMember = () => {
+  router.push('/member')
+}
+
+const goToMessages = () => {
+  router.push('/message-center')
 }
 
 // Lifecycle

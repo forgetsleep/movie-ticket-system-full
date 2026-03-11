@@ -15,6 +15,7 @@ import com.movie.mapper.MovieMapper;
 import com.movie.mapper.MovieReviewMapper;
 import com.movie.mapper.UserMapper;
 import com.movie.mapper.ReviewLikeMapper;
+import com.movie.service.MessageService;
 import com.movie.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -38,6 +39,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final UserMapper userMapper;
     private final com.movie.mapper.UserBehaviorMapper userBehaviorMapper;
     private final ReviewLikeMapper reviewLikeMapper;
+    private final MessageService messageService;
 
     @Override
     @Transactional
@@ -243,6 +245,21 @@ public class ReviewServiceImpl implements ReviewService {
             }
             review.setLikeCount(review.getLikeCount() + 1);
             reviewMapper.updateById(review);
+
+            // Send notification to review author (if not liking own review)
+            if (!userId.equals(review.getUserId())) {
+                User liker = userMapper.selectById(userId);
+                Movie movie = movieMapper.selectById(review.getMovieId());
+
+                if (liker != null && movie != null) {
+                    messageService.sendReviewLikeMessage(
+                            review.getUserId(),
+                            reviewId,
+                            liker.getUsername(),
+                            movie.getTitle()
+                    );
+                }
+            }
 
             return true; // Liked
         }

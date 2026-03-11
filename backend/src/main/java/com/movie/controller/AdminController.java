@@ -6,6 +6,7 @@ import com.movie.common.result.Result;
 import com.movie.common.utils.SecurityUtils;
 import com.movie.domain.dto.CreateMovieDTO;
 import com.movie.domain.dto.CreateScheduleDTO;
+import com.movie.domain.dto.SendMessageDTO;
 import com.movie.domain.entity.Movie;
 import com.movie.domain.entity.Order;
 import com.movie.domain.entity.User;
@@ -13,6 +14,7 @@ import com.movie.domain.vo.MovieVO;
 import com.movie.mapper.OrderMapper;
 import com.movie.mapper.UserMapper;
 import com.movie.service.AdminService;
+import com.movie.service.MessageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -36,6 +38,7 @@ public class AdminController {
     private final UserMapper userMapper;
     private final OrderMapper orderMapper;
     private final AdminService adminService;
+    private final MessageService messageService;
 
     private void checkAdmin() {
         if (!SecurityUtils.isAdmin()) {
@@ -52,21 +55,28 @@ public class AdminController {
 
         Map<String, Object> stats = new HashMap<>();
 
-        // User statistics
-        Long totalUsers = userMapper.selectCount(null);
+        // User statistics (exclude admin users)
+        Long totalUsers = userMapper.selectCount(
+                new LambdaQueryWrapper<User>().ne(User::getRole, "ADMIN")
+        );
         Long activeUsers = userMapper.selectCount(
-                new LambdaQueryWrapper<User>().eq(User::getStatus, 1)
+                new LambdaQueryWrapper<User>()
+                        .eq(User::getStatus, 1)
+                        .ne(User::getRole, "ADMIN")
         );
 
         // Movie statistics
         Long totalMovies = adminService.getAllMovies(1, 1).getTotal();
-        Long showingMovies = userMapper.selectCount(null); // Simplified
+        Long showingMovies = adminService.getMoviesByStatus(1);
 
         // Order statistics
         Long totalOrders = orderMapper.selectCount(null);
+
+        // Get today's start time
+        LocalDateTime todayStart = LocalDateTime.now().toLocalDate().atStartOfDay();
         Long todayOrders = orderMapper.selectCount(
                 new LambdaQueryWrapper<Order>()
-                        .ge(Order::getCreateTime, LocalDateTime.now().toLocalDate().atStartOfDay())
+                        .ge(Order::getCreateTime, todayStart)
         );
 
         stats.put("totalUsers", totalUsers);
@@ -233,5 +243,27 @@ public class AdminController {
                 new Page<>(page, size),
                 new LambdaQueryWrapper<Order>().orderByDesc(Order::getCreateTime)
         );
+    }
+
+    // ==================== Notification Management ====================
+
+    @Operation(summary = "Send system notification")
+    @PostMapping("/notifications/send")
+    public Result<Void> sendNotification(@Valid @RequestBody SendMessageDTO messageDTO) {
+        checkAdmin();
+        messageService.sendSystemMessage(messageDTO);
+        return Result.success("Notification sent", null);
+    }
+
+    @Operation(summary = "Send promotion to VIP users")
+    @PostMapping("/notifications/promotion")
+    public Result<Void> sendPromotion(
+            @Parameter(description = "VIP level") @RequestParam Integer vipLevel,
+            @Parameter(description = "Promotion title") @RequestParam String title,
+            @Parameter(description = "Promotion content") @RequestParam String content
+    ) {
+        checkAdmin();
+        messageService.sendPromotionMessage(vipLevel, title, content);
+        return Result.success("Promotion sent", null);
     }
 }

@@ -9,6 +9,14 @@
           <span class="brand-name">CINEMA</span>
           <span class="brand-bracket">]</span>
         </div>
+        <div class="nav-actions">
+          <!-- Message Notification -->
+          <MessageNotification />
+          <!-- Quick Links -->
+          <button class="btn-nav" @click="goToCouponCenter">COUPONS</button>
+          <button class="btn-nav" @click="goToUserCenter">ACCOUNT</button>
+          <button class="btn-nav" @click="goToMessages">MESSAGES</button>
+        </div>
       </div>
     </nav>
 
@@ -112,120 +120,28 @@
         </div>
       </section>
 
-      <!-- Orders Section -->
-      <section class="orders-section">
-        <h2 class="brutalist-title">MY ORDERS</h2>
+      <!-- Quick Links -->
+      <section class="quick-links-section">
+        <h2 class="brutalist-title">QUICK ACCESS</h2>
 
-        <div class="order-tabs">
-          <button
-            v-for="tab in orderTabs"
-            :key="tab.value"
-            :class="['tab-btn', { active: activeOrderTab === tab.value }]"
-            @click="activeOrderTab = tab.value"
-          >
-            {{ tab.label }}
+        <div class="quick-links-grid">
+          <button class="quick-link-card" @click="goToUserCenter">
+            <div class="link-icon">📋</div>
+            <div class="link-title">MY ORDERS</div>
+            <div class="link-desc">View order history</div>
           </button>
-        </div>
 
-        <div v-if="filteredOrders.length === 0" class="empty-state">
-          <div class="empty-icon">NO ORDERS</div>
-          <div class="empty-text">{{ getOrderEmptyText() }}</div>
-        </div>
-
-        <div v-else class="orders-list">
-          <div
-            v-for="order in filteredOrders"
-            :key="order.id"
-            class="order-card"
-            @click="viewOrderDetail(order.id)"
-          >
-            <div class="order-header">
-              <div class="order-movie">{{ order.movieTitle }}</div>
-              <div :class="['order-status', `status-${order.status}`]">
-                {{ getOrderStatusText(order.status) }}
-              </div>
-            </div>
-
-            <!-- Countdown for pending orders -->
-            <div v-if="order.status === 0" class="order-countdown">
-              <div class="countdown-label-small">⏰ PAYMENT DEADLINE</div>
-              <div class="countdown-time-small">
-                {{ formatOrderCountdown(order.id) }}
-              </div>
-            </div>
-
-            <div class="order-info">
-              <div class="info-row">
-                <span class="info-label">ORDER NO:</span>
-                <span class="info-value">{{ order.orderNo }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">CINEMA:</span>
-                <span class="info-value">{{ order.cinemaName }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">TIME:</span>
-                <span class="info-value">{{ formatDateTime(order.startTime) }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">SEATS:</span>
-                <span class="info-value">{{ order.seats }}</span>
-              </div>
-              <div class="info-row">
-                <span class="info-label">AMOUNT:</span>
-                <span class="info-value amount">¥{{ order.finalAmount }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Coupons Section -->
-      <section class="coupons-section">
-        <h2 class="brutalist-title">MY COUPONS</h2>
-
-        <div class="coupon-tabs">
-          <button
-            v-for="tab in couponTabs"
-            :key="tab.value"
-            :class="['tab-btn', { active: activeCouponTab === tab.value }]"
-            @click="activeCouponTab = tab.value"
-          >
-            {{ tab.label }}
+          <button class="quick-link-card" @click="goToCouponCenter">
+            <div class="link-icon">🎟️</div>
+            <div class="link-title">MY COUPONS</div>
+            <div class="link-desc">View my coupons</div>
           </button>
-        </div>
 
-        <div v-if="filteredCoupons.length === 0" class="empty-state">
-          <div class="empty-icon">NO COUPONS</div>
-          <div class="empty-text">{{ getCouponEmptyText() }}</div>
-        </div>
-
-        <div v-else class="coupons-grid">
-          <div
-            v-for="coupon in filteredCoupons"
-            :key="coupon.id"
-            :class="['coupon-card', `status-${coupon.status}`]"
-          >
-            <div class="coupon-left">
-              <div class="coupon-amount">
-                <span class="amount-value">¥{{ coupon.discountValue }}</span>
-                <span class="amount-unit">OFF</span>
-              </div>
-              <div class="coupon-condition">
-                {{ coupon.minAmount ? `Over ¥${coupon.minAmount}` : 'No minimum' }}
-              </div>
-            </div>
-
-            <div class="coupon-right">
-              <div class="coupon-name">{{ coupon.name }}</div>
-              <div class="coupon-expire">
-                Expires: {{ formatDate(coupon.expireTime) }}
-              </div>
-              <div v-if="coupon.status === 1" class="coupon-status used">USED</div>
-              <div v-else-if="coupon.status === 2" class="coupon-status expired">EXPIRED</div>
-              <div v-else class="coupon-status available">AVAILABLE</div>
-            </div>
-          </div>
+          <button class="quick-link-card" @click="goToMessages">
+            <div class="link-icon">📬</div>
+            <div class="link-title">MESSAGES</div>
+            <div class="link-desc">View notifications</div>
+          </button>
         </div>
       </section>
     </div>
@@ -267,11 +183,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getVipInfo, upgradeVip } from '@/api/vip'
-import { getUserCoupons } from '@/api/coupon'
-import { getUserOrders } from '@/api/order'
+import MessageNotification from '@/components/MessageNotification.vue'
 
 const router = useRouter()
 
@@ -280,30 +195,8 @@ const loading = ref(true)
 const error = ref(null)
 const vipInfo = ref({})
 const pointsHistory = ref([])
-const coupons = ref([])
-const activeCouponTab = ref('available')
 const showUpgradeDialog = ref(false)
 const selectedUpgradeLevel = ref(null)
-const orders = ref([])
-const activeOrderTab = ref('all')
-
-// Order countdowns
-const orderCountdowns = ref({})
-const countdownInterval = ref(null)
-
-const couponTabs = [
-  { label: 'AVAILABLE', value: 'available' },
-  { label: 'USED', value: 'used' },
-  { label: 'EXPIRED', value: 'expired' }
-]
-
-const orderTabs = [
-  { label: 'ALL', value: 'all' },
-  { label: 'PENDING', value: 'pending' },
-  { label: 'PAID', value: 'paid' },
-  { label: 'CANCELLED', value: 'cancelled' },
-  { label: 'REFUNDED', value: 'refunded' }
-]
 
 // VIP Level Config
 const VIP_CONFIG = {
@@ -318,22 +211,6 @@ const canUpgrade = computed(() => {
   return (vipInfo.value.vipLevel || 1) < 4
 })
 
-const filteredCoupons = computed(() => {
-  if (activeCouponTab.value === 'available') return coupons.value.filter(c => c.status === 1)
-  if (activeCouponTab.value === 'used') return coupons.value.filter(c => c.status === 2)
-  if (activeCouponTab.value === 'expired') return coupons.value.filter(c => c.status === 3)
-  return coupons.value
-})
-
-const filteredOrders = computed(() => {
-  if (activeOrderTab.value === 'all') return orders.value
-  if (activeOrderTab.value === 'pending') return orders.value.filter(o => o.status === 0)
-  if (activeOrderTab.value === 'paid') return orders.value.filter(o => o.status === 1)
-  if (activeOrderTab.value === 'cancelled') return orders.value.filter(o => o.status === 2)
-  if (activeOrderTab.value === 'refunded') return orders.value.filter(o => o.status === 3)
-  return orders.value
-})
-
 // Methods
 const loadMemberData = async () => {
   try {
@@ -343,32 +220,6 @@ const loadMemberData = async () => {
     // Load VIP info
     const vipRes = await getVipInfo()
     vipInfo.value = vipRes.data
-
-    // Load orders
-    try {
-      const orderRes = await getUserOrders({ page: 1, size: 100 })
-      orders.value = orderRes.data.records || orderRes.data || []
-
-      // Debug: log all orders
-      console.log('Member: Loaded orders:', orders.value)
-      console.log('Member: Pending orders:', orders.value.filter(o => o.status === 0))
-
-      // Start countdowns for pending orders
-      stopOrderCountdowns() // Clear any existing countdowns
-      startOrderCountdowns()
-    } catch (err) {
-      console.error('Failed to load orders:', err)
-      orders.value = []
-    }
-
-    // Load coupons
-    try {
-      const couponRes = await getUserCoupons()
-      coupons.value = couponRes.data || []
-    } catch (err) {
-      console.error('Failed to load coupons:', err)
-      coupons.value = []
-    }
 
     // Simulate points history (backend API may not have this yet)
     pointsHistory.value = [
@@ -392,10 +243,6 @@ const getVipDiscount = (level) => {
   return VIP_CONFIG[level]?.discount || 0
 }
 
-const getVipPoints = (level) => {
-  return VIP_CONFIG[level]?.points || 100
-}
-
 const formatDate = (dateStr) => {
   if (!dateStr) return '--'
   const date = new Date(dateStr)
@@ -404,198 +251,6 @@ const formatDate = (dateStr) => {
     month: '2-digit',
     day: '2-digit'
   })
-}
-
-const formatDateTime = (dateStr) => {
-  if (!dateStr) return '--'
-  const date = new Date(dateStr)
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-const getOrderStatusText = (status) => {
-  const statusMap = {
-    0: 'PENDING',
-    1: 'PAID',
-    2: 'CANCELLED',
-    3: 'REFUNDED'
-  }
-  return statusMap[status] || 'UNKNOWN'
-}
-
-const getOrderEmptyText = () => {
-  if (activeOrderTab.value === 'all') return 'No orders yet'
-  if (activeOrderTab.value === 'pending') return 'No pending orders'
-  if (activeOrderTab.value === 'paid') return 'No paid orders'
-  if (activeOrderTab.value === 'cancelled') return 'No cancelled orders'
-  if (activeOrderTab.value === 'refunded') return 'No refunded orders'
-  return 'No orders'
-}
-
-const viewOrderDetail = (orderId) => {
-  router.push({
-    path: '/order-detail',
-    query: { orderId: orderId }
-  })
-}
-
-// Order countdown methods
-const getOrderCountdown = (orderId) => {
-  return orderCountdowns.value[orderId] ?? 0
-}
-
-const formatOrderCountdown = (orderId) => {
-  const seconds = getOrderCountdown(orderId)
-  const minutes = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
-
-const parseOrderCreateTime = (createTime) => {
-  // Handle different date formats from Java backend
-  if (!createTime) return null
-
-  // If it's already a timestamp number
-  if (typeof createTime === 'number') {
-    return createTime
-  }
-
-  // If it's a Date object
-  if (createTime instanceof Date) {
-    return createTime.getTime()
-  }
-
-  // If it's a string, try different formats
-  if (typeof createTime === 'string') {
-    // Try ISO format with T: "2024-01-15T14:30:00"
-    // Try space format: "2024-01-15 14:30:00"
-    // Replace space with T to standardize
-    const standardized = createTime.replace(' ', 'T')
-    const parsed = new Date(standardized).getTime()
-
-    if (!isNaN(parsed)) {
-      return parsed
-    }
-
-    // Try parsing as-is (fallback)
-    const fallback = new Date(createTime).getTime()
-    if (!isNaN(fallback)) {
-      return fallback
-    }
-  }
-
-  // If it's an array format from Jackson: [2024,1,15,14,30,0]
-  if (Array.isArray(createTime) && createTime.length >= 6) {
-    const [year, month, day, hour, minute, second] = createTime
-    return new Date(year, month - 1, day, hour, minute, second).getTime()
-  }
-
-  return null
-}
-
-const startOrderCountdowns = () => {
-  // Clear any existing countdown first
-  stopOrderCountdowns()
-
-  console.log('========== MEMBER COUNTDOWN DEBUG START ==========')
-  console.log('Member: Total orders:', orders.value.length)
-  console.log('Member: Pending orders:', orders.value.filter(o => o.status === 0).length)
-  console.log('Member: All orders data:', JSON.stringify(orders.value, null, 2))
-
-  // Calculate initial countdown for each pending order
-  orders.value.forEach((order, index) => {
-    console.log(`\n--- Order ${index + 1} ---`)
-    console.log('Order ID:', order.id)
-    console.log('Order Status:', order.status)
-    console.log('Order createTime:', order.createTime)
-    console.log('Order createTime type:', typeof order.createTime)
-    console.log('Full order object:', JSON.stringify(order, null, 2))
-
-    if (order.status === 0) {
-      if (order.createTime) {
-        try {
-          // Parse the createTime using robust parser
-          const createdTime = parseOrderCreateTime(order.createTime)
-
-          console.log('Parsed createdTime timestamp:', createdTime)
-          console.log('Parsed createdTime date:', createdTime ? new Date(createdTime).toString() : 'null')
-
-          if (createdTime !== null) {
-            const now = Date.now()
-            const elapsed = Math.floor((now - createdTime) / 1000)
-            const remaining = 900 - elapsed // 15 minutes = 900 seconds
-
-            console.log('Now timestamp:', now)
-            console.log('Now date:', new Date(now).toString())
-            console.log('Elapsed seconds:', elapsed)
-            console.log('Remaining seconds:', remaining)
-            console.log('Final countdown value:', Math.max(0, remaining))
-
-            // Always set countdown value (even if 0 or negative)
-            orderCountdowns.value[order.id] = Math.max(0, remaining)
-
-            console.log(`✅ Set countdown for order ${order.id}: ${orderCountdowns.value[order.id]}s`)
-          } else {
-            console.error(`❌ Could not parse date for order ${order.id}`)
-            orderCountdowns.value[order.id] = 0
-          }
-        } catch (err) {
-          console.error(`❌ Error parsing date for order ${order.id}:`, err)
-          orderCountdowns.value[order.id] = 0
-        }
-      } else {
-        console.warn(`⚠️ Order ${order.id} missing createTime field`)
-        orderCountdowns.value[order.id] = 0
-      }
-    }
-  })
-
-  console.log('\n========== FINAL COUNTDOWNS ==========')
-  console.log('Member: Initial countdowns set:', JSON.stringify(orderCountdowns.value, null, 2))
-  console.log('========== MEMBER COUNTDOWN DEBUG END ==========\n')
-
-  // Start interval to update countdowns
-  countdownInterval.value = setInterval(() => {
-    let hasPendingOrders = false
-
-    Object.keys(orderCountdowns.value).forEach(orderId => {
-      const current = orderCountdowns.value[orderId]
-      if (current > 0) {
-        orderCountdowns.value[orderId] = current - 1
-        hasPendingOrders = true
-
-        // Debug: log every 10 seconds
-        if (current % 10 === 0) {
-          console.log(`Member: Order ${orderId} countdown: ${current - 1}s`)
-        }
-      }
-    })
-
-    // If no more pending orders, stop interval
-    if (!hasPendingOrders) {
-      console.log('Member: All countdowns finished, stopping interval')
-      clearInterval(countdownInterval.value)
-    }
-  }, 1000)
-}
-
-const stopOrderCountdowns = () => {
-  if (countdownInterval.value) {
-    clearInterval(countdownInterval.value)
-    countdownInterval.value = null
-  }
-}
-
-const getCouponEmptyText = () => {
-  if (activeCouponTab.value === 'available') return 'No available coupons'
-  if (activeCouponTab.value === 'used') return 'No used coupons'
-  if (activeCouponTab.value === 'expired') return 'No expired coupons'
-  return 'No coupons'
 }
 
 const getUpgradeOptions = () => {
@@ -640,13 +295,21 @@ const goHome = () => {
   router.push('/')
 }
 
+const goToUserCenter = () => {
+  router.push('/user-center')
+}
+
+const goToCouponCenter = () => {
+  router.push('/coupon-center')
+}
+
+const goToMessages = () => {
+  router.push('/message-center')
+}
+
 // Lifecycle
 onMounted(() => {
   loadMemberData()
-})
-
-onUnmounted(() => {
-  stopOrderCountdowns()
 })
 </script>
 
@@ -999,6 +662,58 @@ onUnmounted(() => {
 }
 
 /* Coupon Tabs */
+
+/* Quick Links Section */
+.quick-links-section {
+  padding: var(--space-xl) var(--space-md);
+}
+
+.quick-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-md);
+}
+
+.quick-link-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  background: var(--color-surface);
+  border: var(--border-thick);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.quick-link-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hard);
+  border-color: var(--color-accent);
+}
+
+.link-icon {
+  font-size: 48px;
+  line-height: 1;
+}
+
+.link-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  color: var(--color-text);
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+.link-desc {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-text-dim);
+  letter-spacing: 1px;
+  text-align: center;
+}
+
 /* Order Tabs */
 .order-tabs {
   display: flex;

@@ -209,6 +209,37 @@
       </div>
     </div>
   </div>
+
+  <!-- Similar Movies Section -->
+  <section class="similar-movies-section" v-if="similarMovies.length > 0">
+    <div class="section-header">
+      <h2 class="section-title">
+        <span class="title-bracket">///</span>
+        <span class="title-text">SIMILAR MOVIES</span>
+      </h2>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="similar-movies-grid">
+      <div
+        v-for="(similar, index) in similarMovies"
+        :key="'similar-' + similar.id"
+        class="similar-movie-card"
+        @click="goToMovieDetail(similar.id)"
+        :style="{ '--delay': `${index * 0.1}s` }"
+      >
+        <div class="similar-poster">
+          <img :src="similar.poster" :alt="similar.title" @error="handleImageError" />
+          <div class="poster-overlay"></div>
+          <div class="similar-rating">{{ similar.rating }}★</div>
+        </div>
+        <div class="similar-info">
+          <h3 class="similar-title">{{ similar.title }}</h3>
+          <p class="similar-genre">{{ similar.genre }}</p>
+        </div>
+      </div>
+    </div>
+  </section>
 </template>
 
 <script setup>
@@ -218,7 +249,7 @@ import { useUserStore } from '@/store/user'
 import { getMovieDetail } from '@/api/movie'
 import { getScheduleByMovie } from '@/api/schedule'
 import { getMovieReviews, createReview, toggleLikeReview } from '@/api/review'
-import { toggleFavorite } from '@/api/recommend'
+import { toggleFavorite, getSimilarMovies } from '@/api/recommend'
 import { ElMessage } from 'element-plus'
 
 const route = useRoute()
@@ -229,6 +260,7 @@ const movie = ref(null)
 const loading = ref(true)
 const schedules = ref([])
 const reviews = ref([])
+const similarMovies = ref([])
 const scheduleLoading = ref(false)
 // 默认查询今天的场次
 const selectedDate = ref(new Date())
@@ -285,10 +317,23 @@ const loadMovie = async () => {
   }
 }
 
+const loadSimilarMovies = async () => {
+  try {
+    const res = await getSimilarMovies(route.params.id, { limit: 8 })
+    similarMovies.value = res.data || []
+  } catch (error) {
+    console.error('Failed to load similar movies:', error)
+  }
+}
+
 const loadSchedules = async () => {
   try {
     scheduleLoading.value = true
-    const date = selectedDate.value.toISOString().split('T')[0]
+    // Format date as YYYY-MM-DD using local timezone (not UTC)
+    const year = selectedDate.value.getFullYear()
+    const month = String(selectedDate.value.getMonth() + 1).padStart(2, '0')
+    const day = String(selectedDate.value.getDate()).padStart(2, '0')
+    const date = `${year}-${month}-${day}`
     const startTime = Date.now()
 
     const res = await getScheduleByMovie(route.params.id, { date })
@@ -378,9 +423,10 @@ const selectSchedule = (schedule) => {
 
 const handleToggleFavorite = async () => {
   try {
-    await toggleFavorite(movie.value.id)
-    isFavorite.value = !isFavorite.value
-    ElMessage.success(isFavorite.value ? '收藏成功' : '取消收藏成功')
+    const result = await toggleFavorite(movie.value.id)
+    const isFavorited = result.data  // Get the actual boolean value from data field
+    isFavorite.value = isFavorited
+    ElMessage.success(isFavorited ? '收藏成功' : '取消收藏成功')
   } catch (error) {
     ElMessage.error('操作失败')
   }
@@ -413,7 +459,8 @@ const handleLikeReview = async (review) => {
   }
 
   try {
-    const isLiked = await toggleLikeReview(review.id)
+    const result = await toggleLikeReview(review.id)
+    const isLiked = result.data  // Get the actual boolean value from data field
     review.isLiked = isLiked
     review.likeCount = isLiked ? (review.likeCount || 0) + 1 : Math.max(0, (review.likeCount || 0) - 1)
     ElMessage.success(isLiked ? '点赞成功' : '取消点赞')
@@ -426,6 +473,7 @@ onMounted(() => {
   loadMovie()
   loadSchedules()
   loadReviews()
+  loadSimilarMovies()
 })
 
 // 监听日期变化，重新加载场次
@@ -1171,6 +1219,166 @@ watch(selectedDate, () => {
 
   .schedule-divider {
     display: none;
+  }
+}
+
+/* SIMILAR MOVIES STYLES */
+.similar-movies-section {
+  margin-top: 80px;
+  padding: 60px 20px;
+  max-width: 1400px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.section-header {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 40px;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.title-bracket {
+  font-family: var(--font-display);
+  font-size: 36px;
+  color: var(--color-accent);
+  font-weight: 900;
+  letter-spacing: -2px;
+}
+
+.title-text {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 4px;
+}
+
+.section-line {
+  height: 3px;
+  background: var(--color-border);
+}
+
+.similar-movies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 30px;
+}
+
+.similar-movie-card {
+  cursor: pointer;
+  opacity: 0;
+  animation: slideIn 0.6s ease forwards;
+  animation-delay: var(--delay);
+  transition: transform 0.2s;
+}
+
+.similar-movie-card:hover {
+  transform: translateY(-8px);
+}
+
+.similar-poster {
+  position: relative;
+  width: 100%;
+  padding-top: 150%;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  margin-bottom: 12px;
+  overflow: hidden;
+}
+
+.similar-poster img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(20%);
+  transition: all 0.3s;
+}
+
+.similar-movie-card:hover .similar-poster img {
+  filter: grayscale(0%);
+}
+
+.poster-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 50%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.similar-movie-card:hover .poster-overlay {
+  opacity: 1;
+}
+
+.similar-rating {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  padding: 4px 8px;
+  background: var(--color-accent);
+  color: #000;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.similar-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  line-height: 1.3;
+  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.similar-genre {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-dim);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .similar-movies-grid {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 20px;
+  }
+
+  .title-bracket,
+  .title-text {
+    font-size: 24px;
+  }
+
+  .section-header {
+    grid-template-columns: 1fr;
   }
 }
 </style>

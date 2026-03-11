@@ -35,6 +35,14 @@
 
         <div class="nav-actions">
           <template v-if="userStore.isLoggedIn">
+            <!-- Message Notification -->
+            <MessageNotification />
+
+            <!-- Quick Links -->
+            <button class="btn-nav" @click="goToCouponCenter">COUPONS</button>
+            <button class="btn-nav" @click="goToMember">MEMBER</button>
+
+            <!-- User Actions -->
             <button v-if="userStore.isAdmin" class="btn-nav btn-admin" @click="goToAdmin">ADMIN</button>
             <span class="user-label">{{ userStore.userInfo.nickname || userStore.userInfo.username }}</span>
             <button class="btn-nav" @click="goToUserCenter">ACCOUNT</button>
@@ -127,6 +135,48 @@
         </div>
       </section>
 
+      <!-- Hot Movies -->
+      <section class="section">
+        <div class="section-header">
+          <h2 class="section-title">
+            <span class="title-bracket">🔥</span>
+            <span class="title-text">HOT THIS WEEK</span>
+          </h2>
+          <div class="period-tabs">
+            <button
+              v-for="period in hotPeriods"
+              :key="period.value"
+              :class="['period-tab', { active: hotPeriod === period.value }]"
+              @click="hotPeriod = period.value; loadHotMovies()"
+            >
+              {{ period.label }}
+            </button>
+          </div>
+          <div class="section-line"></div>
+        </div>
+
+        <div class="movie-grid" v-if="hotMovies.length > 0">
+          <div
+            v-for="(movie, index) in hotMovies"
+            :key="'hot-' + movie.id"
+            class="movie-item hot-item"
+            @click="goToMovieDetail(movie.id)"
+            :style="{ '--delay': `${index * 0.08}s` }"
+          >
+            <div class="movie-poster">
+              <img :src="movie.poster" :alt="movie.title" @error="handleImageError" />
+              <div class="poster-border"></div>
+              <div class="hot-rank">{{ index + 1 }}</div>
+              <div class="movie-rate">{{ movie.rating }}</div>
+            </div>
+            <div class="movie-details">
+              <h3 class="movie-name">{{ movie.title }}</h3>
+              <p class="movie-type">{{ movie.genre }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Coming Soon -->
       <section class="section">
         <div class="section-header">
@@ -206,7 +256,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { getNowShowing, getComingSoon } from '@/api/movie'
-import { getRecommendedMovies } from '@/api/recommend'
+import { getRecommendedMovies, getHotMovies as fetchHotMovies } from '@/api/recommend'
+import MessageNotification from '@/components/MessageNotification.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -218,6 +269,13 @@ const searchKeyword = ref('')
 const nowShowingMovies = ref([])
 const comingSoonMovies = ref([])
 const recommendedMovies = ref([])
+const hotMovies = ref([])
+const hotPeriod = ref('weekly')
+const hotPeriods = [
+  { label: 'DAY', value: 'daily' },
+  { label: 'WEEK', value: 'weekly' },
+  { label: 'MONTH', value: 'monthly' }
+]
 
 const loadNowShowing = async () => {
   try {
@@ -249,6 +307,15 @@ const loadRecommended = async () => {
   }
 }
 
+const loadHotMovies = async () => {
+  try {
+    const res = await fetchHotMovies({ period: hotPeriod.value, limit: 8 })
+    hotMovies.value = res.data || []
+  } catch (err) {
+    console.error('Failed to load hot movies:', err)
+  }
+}
+
 const loadData = async () => {
   const startTime = Date.now()
   loading.value = true
@@ -257,7 +324,8 @@ const loadData = async () => {
     await Promise.all([
       loadNowShowing(),
       loadComingSoon(),
-      loadRecommended()
+      loadRecommended(),
+      loadHotMovies()
     ])
 
     // 确保loading至少显示1000ms，避免闪烁
@@ -293,6 +361,8 @@ const goToLogin = () => router.push('/login')
 const goToRegister = () => router.push('/register')
 const goToAdmin = () => router.push('/admin')
 const goToUserCenter = () => router.push('/user-center')
+const goToCouponCenter = () => router.push('/coupon-center')
+const goToMember = () => router.push('/member')
 const goToMovieDetail = (id) => router.push(`/movie/${id}`)
 
 const performSearch = () => {
@@ -938,6 +1008,71 @@ onMounted(() => {
   color: var(--color-text-dim);
   letter-spacing: 2px;
   text-transform: uppercase;
+}
+
+/* HOT MOVIES STYLES */
+.period-tabs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.period-tab {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 6px 12px;
+  background: transparent;
+  color: var(--color-text-dim);
+  border: 2px solid var(--color-border);
+  cursor: pointer;
+  transition: all 0.1s;
+}
+
+.period-tab:hover {
+  background: var(--color-text);
+  color: var(--color-bg);
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--color-accent);
+}
+
+.period-tab.active {
+  background: var(--color-accent);
+  color: #000;
+  border-color: var(--color-accent);
+}
+
+.hot-item .movie-poster {
+  position: relative;
+}
+
+.hot-rank {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 900;
+  color: var(--color-accent2);
+  text-shadow: 2px 2px 0 #000;
+  z-index: 2;
+  line-height: 1;
+}
+
+.hot-item:nth-child(1) .hot-rank {
+  color: #FFD700;
+  font-size: 40px;
+}
+
+.hot-item:nth-child(2) .hot-rank {
+  color: #C0C0C0;
+  font-size: 36px;
+}
+
+.hot-item:nth-child(3) .hot-rank {
+  color: #CD7F32;
+  font-size: 32px;
 }
 
 .error-poster {

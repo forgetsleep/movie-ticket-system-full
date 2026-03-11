@@ -58,6 +58,13 @@ public class AdminServiceImpl implements AdminService {
     }
 
     @Override
+    public Long getMoviesByStatus(Integer status) {
+        return movieMapper.selectCount(
+                new LambdaQueryWrapper<Movie>().eq(Movie::getStatus, status)
+        );
+    }
+
+    @Override
     @Transactional
     public Movie createMovie(CreateMovieDTO movieDTO) {
         Movie movie = new Movie();

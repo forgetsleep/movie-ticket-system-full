@@ -13,6 +13,7 @@ public interface AdminService {
 
     // Movie Management
     Page<MovieVO> getAllMovies(Integer page, Integer size);
+    Long getMoviesByStatus(Integer status);
     Movie createMovie(CreateMovieDTO movieDTO);
     Movie updateMovie(Long movieId, CreateMovieDTO movieDTO);
     void deleteMovie(Long movieId);
