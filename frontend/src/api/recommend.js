@@ -2,10 +2,22 @@ import request from '@/utils/request'
 
 /**
  * 获取个性化推荐电影
- * @param {Object} params - { limit: number }
+ * @param {Object} params - { limit: number, refresh: boolean }
  */
 export function getRecommendedMovies(params) {
   return request({ url: '/recommend/movies', method: 'get', params })
+}
+
+/**
+ * 刷新个性化推荐
+ * @param {Object} params - { limit: number }
+ */
+export function refreshRecommendedMovies(params) {
+  return request({
+    url: '/recommend/movies',
+    method: 'get',
+    params: { ...params, refresh: true }
+  })
 }
 
 /**

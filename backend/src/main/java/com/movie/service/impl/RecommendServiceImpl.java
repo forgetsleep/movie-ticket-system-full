@@ -6,10 +6,14 @@ import com.movie.domain.entity.*;
 import com.movie.domain.vo.MovieVO;
 import com.movie.mapper.*;
 import com.movie.service.RecommendService;
+import com.movie.service.RecommendationStatisticsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.CacheManager;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +37,8 @@ public class RecommendServiceImpl implements RecommendService {
     private final MovieReviewMapper movieReviewMapper;
     private final OrderMapper orderMapper;
     private final VipMemberMapper vipMemberMapper;
+    private final RecommendationStatisticsService statisticsService;
+    private final CacheManager cacheManager;
 
     // 权重配置
     private static final double GENRE_WEIGHT = 0.40;      // 类型匹配度权重
@@ -44,8 +50,17 @@ public class RecommendServiceImpl implements RecommendService {
     private static final int TIME_DECAY_DAYS = 30;
 
     @Override
-    @Cacheable(value = "recommendations", key = "#userId != null ? #userId + '_' + #limit : 'guest_' + #limit")
-    public List<MovieVO> getRecommendedMovies(Long userId, Integer limit) {
+    @Cacheable(value = "recommendations", key = "#userId != null ? #userId + '_' + #limit : 'guest_' + #limit", unless = "#refresh")
+    public List<MovieVO> getRecommendedMovies(Long userId, Integer limit, Boolean refresh) {
+        // 如果要求刷新，清除缓存
+        if (Boolean.TRUE.equals(refresh) && userId != null) {
+            org.springframework.cache.Cache cache = cacheManager.getCache("recommendations");
+            if (cache != null) {
+                cache.evict(userId + "_" + limit);
+                log.info("Cleared recommendation cache for user {}", userId);
+            }
+        }
+
         // 未登录用户 - 返回热门电影
         if (userId == null) {
             return getHotMoviesForGuest(limit);
@@ -105,9 +120,18 @@ public class RecommendServiceImpl implements RecommendService {
         // 添加多样性：70%主推荐 + 20%探索性 + 10%随机
         recommended = addDiversity(recommended, candidates, limit, viewedMovieIds);
 
-        return recommended.stream()
-                .map(this::convertToVO)
-                .collect(Collectors.toList());
+        // 转换为VO并添加推荐理由
+        List<MovieVO> result = new ArrayList<>();
+        for (Movie movie : recommended) {
+            double score = scoredMovies.getOrDefault(movie, 0.0);
+            String reason = generateRecommendationReason(movie, preference, score, "personalized");
+            result.add(convertToVOWithReason(movie, reason, "genre_match"));
+        }
+
+        // 异步记录推荐展示
+        trackRecommendationExposures(userId, result, "personalized", "home");
+
+        return result;
     }
 
     @Override
@@ -134,12 +158,20 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 排序并取Top N
-        return similarityMap.entrySet().stream()
+        List<MovieVO> result = similarityMap.entrySet().stream()
                 .sorted(Map.Entry.<Movie, Double>comparingByValue().reversed())
                 .limit(limit)
-                .map(Map.Entry::getKey)
-                .map(this::convertToVO)
+                .map(entry -> {
+                    Movie movie = entry.getKey();
+                    String reason = generateRecommendationReason(movie, null, entry.getValue(), "similar");
+                    return convertToVOWithReason(movie, reason, "similar");
+                })
                 .collect(Collectors.toList());
+
+        // 异步记录推荐展示（相似电影）
+        trackRecommendationExposures(null, result, "similar", "movie_detail");
+
+        return result;
     }
 
     @Override
@@ -161,12 +193,20 @@ public class RecommendServiceImpl implements RecommendService {
         }
 
         // 排序并返回Top N
-        return hotScoreMap.entrySet().stream()
+        List<MovieVO> result = hotScoreMap.entrySet().stream()
                 .sorted(Map.Entry.<Movie, Double>comparingByValue().reversed())
                 .limit(limit)
-                .map(Map.Entry::getKey)
-                .map(this::convertToVO)
+                .map(entry -> {
+                    Movie movie = entry.getKey();
+                    String reason = generateRecommendationReason(movie, null, entry.getValue(), "hot");
+                    return convertToVOWithReason(movie, reason, "trending");
+                })
                 .collect(Collectors.toList());
+
+        // 异步记录推荐展示（热门电影）
+        trackRecommendationExposures(null, result, "hot", "home");
+
+        return result;
     }
 
     @Override
@@ -565,12 +605,112 @@ public class RecommendServiceImpl implements RecommendService {
     }
 
     /**
-     * 转换为VO
+     * 转换为VO（无推荐理由）
      */
     private MovieVO convertToVO(Movie movie) {
+        return convertToVOWithReason(movie, null, null);
+    }
+
+    /**
+     * 转换为VO（带推荐理由）
+     */
+    private MovieVO convertToVOWithReason(Movie movie, String reason, String reasonType) {
         MovieVO vo = new MovieVO();
         BeanUtils.copyProperties(movie, vo);
+        vo.setRecommendationReason(reason);
+        vo.setReasonType(reasonType);
         return vo;
+    }
+
+    /**
+     * 生成推荐理由
+     */
+    private String generateRecommendationReason(Movie movie, UserPreference preference, double score, String type) {
+        return switch (type) {
+            case "personalized" -> generatePersonalizedReason(movie, preference, score);
+            case "similar" -> "因为你的观影偏好相似";
+            case "hot" -> generateHotReason(movie);
+            default -> null;
+        };
+    }
+
+    /**
+     * 生成个性化推荐理由
+     */
+    private String generatePersonalizedReason(Movie movie, UserPreference preference, double score) {
+        List<String> reasons = new ArrayList<>();
+
+        // 类型匹配
+        if (movie.getGenre() != null && !preference.preferredGenres.isEmpty()) {
+            Set<String> movieGenres = Arrays.stream(movie.getGenre().split(","))
+                    .map(String::trim)
+                    .collect(Collectors.toSet());
+
+            movieGenres.retainAll(preference.preferredGenres);
+            if (!movieGenres.isEmpty()) {
+                reasons.add("符合你的" + String.join("、", movieGenres) + "偏好");
+            }
+        }
+
+        // 高评分
+        if (movie.getRating() != null && movie.getRating().doubleValue() >= 8.0) {
+            reasons.add("高分好评");
+        } else if (movie.getRating() != null && movie.getRating().doubleValue() >= 7.0) {
+            reasons.add("口碑不错");
+        }
+
+        // 新片
+        if (movie.getCreateTime() != null) {
+            long daysSince = ChronoUnit.DAYS.between(movie.getCreateTime(), LocalDateTime.now());
+            if (daysSince <= 7) {
+                reasons.add("最新上映");
+            }
+        }
+
+        return reasons.isEmpty() ? "为你精选" : String.join(" · ", reasons);
+    }
+
+    /**
+     * 生成热门电影推荐理由
+     */
+    private String generateHotReason(Movie movie) {
+        List<String> reasons = new ArrayList<>();
+
+        if (movie.getRating() != null && movie.getRating().doubleValue() >= 8.0) {
+            reasons.add("高分热门");
+        }
+
+        if (movie.getCreateTime() != null) {
+            long daysSince = ChronoUnit.DAYS.between(movie.getCreateTime(), LocalDateTime.now());
+            if (daysSince <= 30) {
+                reasons.add("近期热映");
+            }
+        }
+
+        return reasons.isEmpty() ? "热门推荐" : String.join(" · ", reasons);
+    }
+
+    /**
+     * 异步记录推荐展示事件
+     */
+    @Async("statisticsExecutor")
+    private void trackRecommendationExposures(Long userId, List<MovieVO> movies,
+                                             String recommendationType, String sourcePage) {
+        try {
+            for (int i = 0; i < movies.size(); i++) {
+                statisticsService.recordExposure(
+                        userId,
+                        movies.get(i).getId(),
+                        recommendationType,
+                        i + 1,  // 位置从1开始
+                        sourcePage
+                );
+            }
+            log.debug("Recorded {} {} exposures", movies.size(), recommendationType);
+        } catch (Exception e) {
+            log.error("Failed to track recommendation exposures", e);
+            // Don't propagate exception to avoid affecting main flow
+        }
     }
 
     /**

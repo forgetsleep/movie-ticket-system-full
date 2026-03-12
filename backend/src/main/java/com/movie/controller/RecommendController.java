@@ -31,10 +31,11 @@ public class RecommendController {
     @Operation(summary = "Get personalized movie recommendations", description = "基于用户行为、偏好、VIP等级的智能推荐")
     @GetMapping("/movies")
     public Result<List<MovieVO>> getRecommendedMovies(
-            @Parameter(description = "Limit (default: 10)") @RequestParam(defaultValue = "10") Integer limit
+            @Parameter(description = "Limit (default: 10)") @RequestParam(defaultValue = "10") Integer limit,
+            @Parameter(description = "Refresh cache (bypass cache if true)") @RequestParam(required = false) Boolean refresh
     ) {
         Long userId = SecurityUtils.getCurrentUserId();
-        List<MovieVO> movies = recommendService.getRecommendedMovies(userId, limit);
+        List<MovieVO> movies = recommendService.getRecommendedMovies(userId, limit, refresh);
         return Result.success(movies);
     }
 

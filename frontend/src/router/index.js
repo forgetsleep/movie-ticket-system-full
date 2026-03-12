@@ -56,6 +56,12 @@ const routes = [
     meta: { title: '个人中心', requiresAuth: true }
   },
   {
+    path: '/profile',
+    name: 'UserProfile',
+    component: () => import('@/views/UserProfile.vue'),
+    meta: { title: '个人资料', requiresAuth: true }
+  },
+  {
     path: '/member',
     name: 'Member',
     component: () => import('@/views/Member.vue'),
@@ -84,6 +90,12 @@ const routes = [
     name: 'Admin',
     component: () => import('@/views/Admin.vue'),
     meta: { title: '管理后台', requiresAuth: true, requiresAdmin: true }
+  },
+  {
+    path: '/analytics',
+    name: 'Analytics',
+    component: () => import('@/views/Analytics.vue'),
+    meta: { title: '数据分析', requiresAuth: true, requiresAdmin: true }
   },
   {
     path: '/coupon-center',

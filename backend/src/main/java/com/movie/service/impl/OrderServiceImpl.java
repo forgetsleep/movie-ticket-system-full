@@ -14,6 +14,7 @@ import com.movie.domain.vo.OrderVO;
 import com.movie.mapper.*;
 import com.movie.service.MessageService;
 import com.movie.service.OrderService;
+import com.movie.service.RecommendationStatisticsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -53,6 +54,7 @@ public class OrderServiceImpl implements OrderService {
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
+    private final RecommendationStatisticsService statisticsService;
 
     @Override
     @Transactional
@@ -169,6 +171,9 @@ public class OrderServiceImpl implements OrderService {
             order.setStatus(Constants.ORDER_STATUS_PENDING);
 
             orderMapper.insert(order);
+
+            // Track recommendation conversion
+            statisticsService.recordConversion(userId, schedule.getMovieId(), order.getId(), order.getFinalAmount());
 
             // Update seat status
             updateSeatStatus(createOrderDTO.getScheduleId(), seatCodes, Constants.SEAT_STATUS_RESERVED, userId);

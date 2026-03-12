@@ -160,7 +160,7 @@
             v-for="(movie, index) in hotMovies"
             :key="'hot-' + movie.id"
             class="movie-item hot-item"
-            @click="goToMovieDetail(movie.id)"
+            @click="goToHotMovie(movie.id, index)"
             :style="{ '--delay': `${index * 0.08}s` }"
           >
             <div class="movie-poster">
@@ -209,13 +209,26 @@
       </section>
 
       <!-- Recommended (for logged in users) -->
-      <section v-if="userStore.isLoggedIn && recommendedMovies.length > 0" class="section">
+      <section v-if="userStore.isLoggedIn" class="section">
         <div class="section-header">
           <h2 class="section-title">
             <span class="title-bracket">///</span>
             <span class="title-text">为你推荐</span>
           </h2>
+          <button
+            v-if="recommendedMovies.length > 0"
+            class="btn-refresh"
+            @click="refreshRecommendations"
+            :disabled="isRefreshingRecommendations"
+            :class="{ spinning: isRefreshingRecommendations }"
+          >
+            {{ isRefreshingRecommendations ? 'REFRESHING...' : '换一换 ⟳' }}
+          </button>
           <div class="section-line"></div>
+        </div>
+
+        <div v-if="recommendedMovies.length === 0 && !isRefreshingRecommendations" class="empty-recommendations">
+          <p>观看更多电影以获得个性化推荐</p>
         </div>
 
         <div class="movie-grid" v-if="recommendedMovies.length > 0">
@@ -223,13 +236,16 @@
             v-for="(movie, index) in recommendedMovies"
             :key="movie.id"
             class="movie-item"
-            @click="goToMovieDetail(movie.id)"
+            @click="goToRecommendedMovie(movie.id, index)"
             :style="{ '--delay': `${index * 0.06}s` }"
           >
             <div class="movie-poster">
               <img :src="movie.poster" :alt="movie.title" @error="handleImageError" />
               <div class="poster-border"></div>
               <div class="movie-rate">{{ movie.rating }}</div>
+              <div v-if="movie.recommendationReason" class="recommendation-reason">
+                {{ movie.recommendationReason }}
+              </div>
             </div>
             <div class="movie-details">
               <h3 class="movie-name">{{ movie.title }}</h3>
@@ -256,7 +272,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/store/user'
 import { getNowShowing, getComingSoon } from '@/api/movie'
-import { getRecommendedMovies, getHotMovies as fetchHotMovies } from '@/api/recommend'
+import { getRecommendedMovies, getHotMovies as fetchHotMovies, refreshRecommendedMovies } from '@/api/recommend'
+import { recordRecommendationClick } from '@/api/recommendStats'
 import MessageNotification from '@/components/MessageNotification.vue'
 
 const router = useRouter()
@@ -271,6 +288,7 @@ const comingSoonMovies = ref([])
 const recommendedMovies = ref([])
 const hotMovies = ref([])
 const hotPeriod = ref('weekly')
+const isRefreshingRecommendations = ref(false)
 const hotPeriods = [
   { label: 'DAY', value: 'daily' },
   { label: 'WEEK', value: 'weekly' },
@@ -313,6 +331,21 @@ const loadHotMovies = async () => {
     hotMovies.value = res.data || []
   } catch (err) {
     console.error('Failed to load hot movies:', err)
+  }
+}
+
+const refreshRecommendations = async () => {
+  if (isRefreshingRecommendations.value) return
+
+  isRefreshingRecommendations.value = true
+  try {
+    // Use refresh API to bypass cache
+    const res = await refreshRecommendedMovies({ limit: 8 })
+    recommendedMovies.value = res.data || []
+  } catch (err) {
+    console.error('Failed to refresh recommendations:', err)
+  } finally {
+    isRefreshingRecommendations.value = false
   }
 }
 
@@ -364,6 +397,28 @@ const goToUserCenter = () => router.push('/user-center')
 const goToCouponCenter = () => router.push('/coupon-center')
 const goToMember = () => router.push('/member')
 const goToMovieDetail = (id) => router.push(`/movie/${id}`)
+
+// Handle hot movie click with tracking
+const goToHotMovie = (movieId, index) => {
+  recordRecommendationClick({
+    movieId,
+    recommendationType: 'hot',
+    position: index + 1,
+    sourcePage: 'home'
+  }).catch(() => {}) // Silently fail tracking
+  router.push(`/movie/${movieId}`)
+}
+
+// Handle recommended movie click with tracking
+const goToRecommendedMovie = (movieId, index) => {
+  recordRecommendationClick({
+    movieId,
+    recommendationType: 'personalized',
+    position: index + 1,
+    sourcePage: 'home'
+  }).catch(() => {}) // Silently fail tracking
+  router.push(`/movie/${movieId}`)
+}
 
 const performSearch = () => {
   const keyword = searchKeyword.value.trim()
@@ -597,6 +652,58 @@ onMounted(() => {
   background: var(--color-accent);
   border-color: var(--color-accent);
   box-shadow: 4px 4px 0 #fff;
+}
+
+/* REFRESH BUTTON */
+.btn-refresh {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  padding: 8px 16px;
+  background: transparent;
+  color: var(--color-accent);
+  border: 2px solid var(--color-accent);
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-refresh:hover:not(:disabled) {
+  background: var(--color-accent);
+  color: #000;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--color-accent2);
+}
+
+.btn-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-refresh.spinning {
+  animation: pulse 0.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* EMPTY RECOMMENDATIONS */
+.empty-recommendations {
+  text-align: center;
+  padding: 40px 20px;
+  border: 2px dashed var(--color-border);
+}
+
+.empty-recommendations p {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-text-dim);
+  letter-spacing: 2px;
 }
 
 /* LOADING SCREEN */
@@ -982,6 +1089,25 @@ onMounted(() => {
   font-family: var(--font-mono);
   font-size: 11px;
   letter-spacing: 2px;
+}
+
+/* RECOMMENDATION REASON BADGE */
+.recommendation-reason {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 4px 8px;
+  background: rgba(0, 255, 136, 0.95);
+  color: #000;
+  text-align: center;
+  border: 1px solid var(--color-accent);
+  backdrop-filter: blur(4px);
+  z-index: 3;
 }
 
 .movie-details {

@@ -13,8 +13,9 @@ public interface RecommendService {
     /**
      * Get recommended movies for user (based on viewing history, behavior, and preferences)
      * 个性化推荐 - 基于用户历史行为、偏好、VIP等级
+     * @param refresh 如果为true，绕过缓存强制刷新
      */
-    List<MovieVO> getRecommendedMovies(Long userId, Integer limit);
+    List<MovieVO> getRecommendedMovies(Long userId, Integer limit, Boolean refresh);
 
     /**
      * Get similar movies based on genre, director, and actors

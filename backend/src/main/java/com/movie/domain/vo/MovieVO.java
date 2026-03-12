@@ -26,4 +26,8 @@ public class MovieVO {
     private String description;
     private BigDecimal rating;
     private Integer status;
+
+    // 推荐理由（仅用于推荐场景）
+    private String recommendationReason;
+    private String reasonType; // "genre_match", "high_rating", "similar", "trending"
 }
